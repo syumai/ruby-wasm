@@ -1,0 +1,6 @@
+.wasmify/
+ruby-src/
+build/
+api-spec.json
+bridge/
+node_modules/

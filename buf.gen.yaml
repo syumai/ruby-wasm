@@ -1,0 +1,11 @@
+version: v2
+inputs:
+  - directory: .
+    paths: [proto/ruby.proto]
+plugins:
+  - local: protoc-gen-wasmify-go
+    out: build
+    opt:
+      - module=github.com/syumai/go-ruby
+      - runtime=wasm2go
+      - wasm=ruby.wasm

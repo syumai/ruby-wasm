@@ -1,0 +1,55 @@
+syntax = "proto3";
+
+package wasmify.ruby;
+
+option go_package = "github.com/syumai/go-ruby/internal;internal";
+
+import "wasmify/options.proto";
+
+option (wasmify.wasm2go_package) = "github.com/syumai/go-ruby/internal/internal/wasm2go";
+
+message RubyCloseRequest {
+  uint64 h = 1;
+}
+
+message RubyCloseResponse {
+  string result = 1;
+  string error = 15;
+}
+
+message RubyEvalRequest {
+  uint64 h = 1;
+  string source = 2;
+  string filename = 3;
+  uint64 mode = 4;
+}
+
+message RubyEvalResponse {
+  string result = 1;
+  string error = 15;
+}
+
+message RubyNewRequest {
+}
+
+message RubyNewResponse {
+  uint64 result = 1;
+  string error = 15;
+}
+
+message Empty {}
+
+service Ruby {
+  option (wasmify.wasm_service_id) = 0;
+  option (wasmify.wasm_service_source_file) = "binding.h";
+  rpc RubyClose(RubyCloseRequest) returns (RubyCloseResponse) {
+    option (wasmify.wasm_method_id) = 0;
+  }
+  rpc RubyEval(RubyEvalRequest) returns (RubyEvalResponse) {
+    option (wasmify.wasm_method_id) = 1;
+  }
+  rpc RubyNew(RubyNewRequest) returns (RubyNewResponse) {
+    option (wasmify.wasm_method_id) = 2;
+  }
+}
+

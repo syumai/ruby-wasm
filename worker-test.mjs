@@ -1,0 +1,32 @@
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+import { instantiate } from "./worker.mjs";
+const module = new WebAssembly.Module(readFileSync("ruby-worker.wasm"));
+const s = instantiate(module);
+assert.equal(s.stateful, true);
+const r = await s.evaluate('x = 6; puts "こんにちは"; warn "err"; x');
+assert.equal(r.stdout, "こんにちは\n");
+assert.equal(r.stderr, "err\n");
+assert.equal((await s.evaluate('raise "no"')).ok, false);
+assert.deepEqual(await s.evaluate("x * 7"), {
+  ok: true,
+  value: "42",
+  stdout: "",
+  stderr: "",
+});
+assert.equal(
+  (await s.evaluate('require "json"; JSON.generate([x])')).value,
+  '"[6]"',
+);
+await assert.rejects(s.evaluate("loop {}"), /fuel/);
+assert.equal(s.invalid, true);
+s.close();
+
+assert.throws(
+  () => instantiate(new WebAssembly.Module(readFileSync("ruby.wasm"))),
+  /metered/,
+);
+const other = instantiate(module, null, { limits: { outputBytes: 10 } });
+assert.equal((await other.evaluate("defined?(x)")).value, "nil");
+await assert.rejects(other.evaluate('puts "a" * 20'), /output/i);
+assert.equal(other.invalid, true);

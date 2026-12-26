@@ -1,0 +1,24 @@
+--- a/cont.c
++++ b/cont.c
+@@ -61,10 +61,10 @@
+ // Defined in `coroutine/$arch/Context.h`:
+ #ifdef COROUTINE_LIMITED_ADDRESS_SPACE
+ #define FIBER_POOL_ALLOCATION_FREE
+-#define FIBER_POOL_INITIAL_SIZE 8
++#define FIBER_POOL_INITIAL_SIZE 4
+ #define FIBER_POOL_ALLOCATION_MAXIMUM_SIZE 32
+ #else
+-#define FIBER_POOL_INITIAL_SIZE 32
++#define FIBER_POOL_INITIAL_SIZE 4
+ #define FIBER_POOL_ALLOCATION_MAXIMUM_SIZE 1024
+ #endif
+ #ifdef RB_EXPERIMENTAL_FIBER_POOL
+@@ -552,7 +552,7 @@
+             VirtualFree(allocation->base, 0, MEM_RELEASE);
+             rb_raise(rb_eFiberError, "can't set a guard page: %s", ERRNOMSG);
+         }
+-#else
++#elif !defined(__wasi__)
+         if (mprotect(page, RB_PAGE_SIZE, PROT_NONE) < 0) {
+             munmap(allocation->base, count*stride);
+             rb_raise(rb_eFiberError, "can't set a guard page: %s", ERRNOMSG);

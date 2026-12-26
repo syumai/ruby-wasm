@@ -1,0 +1,54 @@
+{
+  "version": "1.0",
+  "upstream": {
+    "path": "./ruby-src"
+  },
+  "project": {
+    "name": "ruby",
+    "root_dir": "./ruby-src",
+    "language": "c",
+    "language_standard": "c11"
+  },
+  "build_system": {
+    "type": "make",
+    "files": [
+      "ruby-src/Makefile"
+    ]
+  },
+  "targets": [
+    {
+      "name": "libruby",
+      "type": "library",
+      "build_target": "libruby-static.a",
+      "source_dirs": [
+        "ruby-src"
+      ]
+    }
+  ],
+  "build_commands": {
+    "configure": null,
+    "build": "make -j8 libruby-static.a"
+  },
+  "user_selection": {
+    "target_name": "libruby",
+    "build_type": "library"
+  },
+  "bridge": {
+    "CustomBridgeSources": [
+      "binding.cc"
+    ],
+    "GoPackage": "github.com/syumai/go-ruby/internal;internal",
+    "Wasm2GoImportPath": "github.com/syumai/go-ruby/internal/internal/wasm2go",
+    "StackSize": 16777216,
+    "ExportFunctions": [
+      "ruby_new",
+      "ruby_eval",
+      "ruby_close"
+    ]
+  },
+  "wasm_build": {
+    "extra_ldflags": [
+      "-lc-printscan-long-double"
+    ]
+  }
+}

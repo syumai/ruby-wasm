@@ -1,0 +1,78 @@
+# ruby-wasm
+
+CRuby 3.4.9 as a WASI Preview 1 reactor. Each instance has one Ruby VM and
+a persistent top-level binding. Create a fresh instance per REPL or tenant.
+Local variables, methods, constants and mutations survive evaluations, including
+changes made before an exception. Evaluation returns Ruby's `inspect` text.
+
+## sandbox-workers
+
+Run `npm ci`. Import the precompiled module with your Workers bundler.
+The adapter matches the standalone engine interface from
+[sandbox-workers](https://github.com/syumai/sandbox-workers) and uses
+`@sandbox-engines/core` 0.2.1.
+
+```js
+import module from './ruby-worker.wasm';
+import { instantiate } from './worker.mjs';
+
+const repl = instantiate(module);
+try {
+  await repl.evaluate('x = 40');
+  console.log(await repl.evaluate('puts x; x + 2'));
+  // { ok: true, value: '42', stdout: '40\n', stderr: '' }
+} finally {
+  repl.close();
+}
+```
+
+The adapter exposes `stateful: true`. Keep the handle for the life of one
+session. State lives in memory and is lost when the isolate is evicted.
+Each evaluation receives a fresh fuel and output budget. A Ruby exception
+returns `ok: false` and leaves the session usable. Traps and resource limit
+errors invalidate it. Closing a sandbox drops its instance without executing
+guest shutdown hooks. Use the metered build with a 64 MiB linear memory cap.
+The default evaluation budget is 10 million function entries and loop ticks.
+
+See [examples/worker.mjs](examples/worker.mjs). Run `npm test` for WASI
+and sandbox tests. With workerd on PATH, `bash workerd-test.sh` bundles and
+tests the example locally.
+
+## WASI and Go
+
+`ruby.wasm` has a 256 MiB memory ceiling and no fuel import. Supply a WASI
+host, initialize the instance, then call `createSession(instance)` from
+[ruby.mjs](ruby.mjs). Use `eval(code, filename)` and `close()`. The WASI host
+receives stdout and stderr. Close runs Ruby cleanup. Use a separate host
+limit for untrusted code. The [Go package and gruby](https://github.com/syumai/go-ruby)
+use wasm2go's translated version of this module.
+
+The [Wasmify service](proto/ruby.proto) has methods w_0_2 (new), w_0_1
+(eval) and w_0_0 (close). The first byte of the eval result identifies
+inspected value (v), exception message (e), or decimal exit status (x).
+Mode 1 runs a script without inspecting the result. Inputs use UTF-8
+strings without NUL. The handle is local to the instance.
+
+## Build
+
+Use Go 1.25+, Node 22+, npm, Python 3, a host Ruby 3.4+ with development
+tools, GNU make, curl, patch, tar and shasum. Run `make wasm` to download
+and verify CRuby, compile libruby with wasi-sdk 31, generate the bridge
+with Wasmify v0.8.0, link the reactor, apply Binaryen 130 Asyncify and
+instrument the Worker copy. `make generate` translates the checked-in
+reactor with protoc-gen-wasmify-go and wasm2go v0.9.1. The Go checkout
+uses `make sync` to import that output.
+
+The build follows [perl-wasm](https://github.com/goccy/perl-wasm)'s
+embedding lifecycle and [Wasmify](https://github.com/goccy/wasmify)'s
+protobuf bridge. CRuby's own cross-build handles its generated sources.
+The final link uses CRuby's Asyncify runtime for stack scanning and Ruby
+exceptions. [wasi.patch](wasi.patch) reduces the initial fiber pool and
+skips unsupported mprotect guard pages on WASI.
+
+The selected libraries in [stdlib.py](stdlib.py) are registered lazily,
+including the static JSON parser and generator. The full standard library,
+RubyGems, dynamic native extensions, subprocesses and native threads are
+outside this build. See [CRuby source](https://cache.ruby-lang.org/pub/ruby/3.4/ruby-3.4.9.tar.xz),
+[licenses](licenses) and [Wasmify license](LICENSE.wasmify). The metering
+script is adapted from sandbox-workers (MIT).
