@@ -141,7 +141,7 @@ Makefiles run on the host. Each build writes to a fresh directory and
 publishes the reactor, standard library and Wasmify Go sources under
 `/tmp/ruby-app/current` on success. The standard SDK stays in place.
 
-The [recipe list](bundle.py) covers sqlite3, json, date, bigdecimal, strscan,
+The [recipe list](bundle.py) covers bcrypt, sqlite3, json, date, bigdecimal, strscan,
 stringio, msgpack, erb, prism, websocket-driver, racc, bootsnap, debug,
 puma (without SSL) and rbs. Unlisted core dependencies retain the SDK
 implementations. The application supplies the matching Ruby libraries.
@@ -151,8 +151,9 @@ no recipes. The build prints warnings for known gaps. These warnings
 cannot detect every unsupported gem.
 
 Source selection requires a single numeric version per recipe and a public
-RubyGems source. A Git, path or alternate registry dependency with the same
-name is rejected. A platform package digest cannot verify a source archive.
+RubyGems source. The bcrypt revision used by Rails is also supported through the reviewed
+[Git archive pin](git_gems.py). Its archive is verified against its own hash.
+Other Git, path and alternate registry sources for these recipes are rejected. A platform package digest cannot verify a source archive.
 If the lock only lists platform packages or predates Bundler CHECKSUMS,
 prepare source pins separately.
 

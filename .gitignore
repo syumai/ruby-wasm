@@ -4,3 +4,5 @@ build/
 api-spec.json
 bridge/
 node_modules/
+
+__pycache__/

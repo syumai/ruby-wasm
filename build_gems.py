@@ -10,6 +10,8 @@ import tarfile
 import urllib.request
 from pathlib import Path
 
+from git_gems import BCRYPT_REVISION, BCRYPT_SHA
+
 root = Path(__file__).resolve().parent
 work = root / ".wasmify"
 sdk = work / "wasi-sdk/bin"
@@ -31,10 +33,13 @@ for line in (root / "extensions.lock").read_text().splitlines():
     ):
         raise ValueError(line)
     file = gems / f"{name}-{version}.gem"
+    git = name == "bcrypt" and version == "3.1.22" and digest == BCRYPT_SHA
+    url = "https://rubygems.org/downloads/" + file.name
+    if git:
+        file = gems / f"bcrypt-{BCRYPT_REVISION}.tar.gz"
+        url = f"https://codeload.github.com/bcrypt-ruby/bcrypt-ruby/tar.gz/{BCRYPT_REVISION}"
     if not file.exists():
-        with urllib.request.urlopen(
-            "https://rubygems.org/downloads/" + file.name, timeout=90
-        ) as response:
+        with urllib.request.urlopen(url, timeout=90) as response:
             data = response.read()
         if hashlib.sha256(data).hexdigest() != digest:
             raise ValueError(file)
@@ -49,10 +54,15 @@ for line in (root / "extensions.lock").read_text().splitlines():
         seen[name] = (version, digest)
         if target.exists():
             shutil.rmtree(target)
-        with tarfile.open(file) as gem:
-            data = gem.extractfile("data.tar.gz").read()
-        with tarfile.open(fileobj=io.BytesIO(data)) as archive:
-            archive.extractall(target, filter="data")
+        if git:
+            with tarfile.open(file) as archive:
+                archive.extractall(gems, filter="data")
+            (gems / f"bcrypt-ruby-{BCRYPT_REVISION}").rename(target)
+        else:
+            with tarfile.open(file) as gem:
+                data = gem.extractfile("data.tar.gz").read()
+            with tarfile.open(fileobj=io.BytesIO(data)) as archive:
+                archive.extractall(target, filter="data")
     directory = target / ext
     options = []
     extra = []

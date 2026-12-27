@@ -80,3 +80,18 @@ class LockedExtensions(unittest.TestCase):
         app = lock("sqlite3 (2.11.0-arm64-darwin)", "sqlite3 (2.11.0-x86_64-linux-gnu)")
         rows = extension_rows(app, resolve=lambda *_: "b" * 64)
         self.assertEqual(rows[0].split()[2], "b" * 64)
+
+    def test_bcrypt_git_revision_is_exact(self):
+        from git_gems import BCRYPT_REMOTE, BCRYPT_REVISION, BCRYPT_SHA
+
+        source = f"GIT\n  remote: {BCRYPT_REMOTE}\n  revision: {BCRYPT_REVISION}\n  specs:\n    bcrypt (3.1.22)\n\n"
+        rows = extension_rows(source + lock(), pins={("bcrypt", "3.1.22"): "a" * 64})
+        self.assertEqual(
+            rows[0].split(), ["bcrypt", "3.1.22", BCRYPT_SHA, "ext/mri", "bcrypt_ext"]
+        )
+        for bad in [
+            source.replace(BCRYPT_REVISION, "0" * 40),
+            source.replace("3.1.22", "3.1.20"),
+        ]:
+            with self.assertRaises(ValueError):
+                extension_rows(bad + lock())

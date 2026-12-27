@@ -13,7 +13,7 @@ versions = {
 # The application supplies its other Ruby libraries through Bundler. Ensure
 # the core files loaded before Bundler also match the new native components.
 names = {"sqlite3", "msgpack"} | (
-    {"date", "bigdecimal", "json", "strscan", "stringio"} & versions.keys()
+    {"date", "bigdecimal", "json", "bcrypt", "strscan", "stringio"} & versions.keys()
 )
 with zipfile.ZipFile("ruby-stdlib.zip", "w") as z:
 

@@ -12,6 +12,8 @@ import tempfile
 import urllib.request
 from pathlib import Path
 
+from git_gems import BCRYPT_REMOTE, BCRYPT_REVISION, BCRYPT_SHA
+
 sdk = Path(__file__).resolve().parent
 # A platform-specific binary checksum cannot verify a source release.
 sources = {
@@ -26,6 +28,7 @@ sources = {
 }
 recipes = {
     "strscan": "strscan strscan",
+    "bcrypt": "mri bcrypt_ext",
     "stringio": "stringio stringio",
     "sqlite3": "sqlite3 sqlite3/sqlite3_native",
     "json": "json/ext/parser json/ext/parser json/ext/generator json/ext/generator",
@@ -65,6 +68,7 @@ def extension_rows(text, pins=None, resolve=None):
     text = text.replace("\r\n", "\n")
     body, separator, checksums = text.partition("\nCHECKSUMS\n")
     specs = {}
+    git = {}
     for block in re.split(r"\n\s*\n", body):
         if block.split("\n")[0] not in ("GEM", "GIT", "PATH", "PLUGIN"):
             continue
@@ -82,7 +86,6 @@ def extension_rows(text, pins=None, resolve=None):
                     "pg",
                     "mysql2",
                     "ffi",
-                    "bcrypt",
                     "oj",
                     "rugged",
                     "grpc",
@@ -100,9 +103,24 @@ def extension_rows(text, pins=None, resolve=None):
                 and name not in specs
             ):
                 print(f"No locked WASI native recipe for {name}", file=sys.stderr)
-            if name in recipes and (
-                not block.startswith("GEM\n")
-                or remotes not in (["https://rubygems.org/"], ["https://rubygems.org"])
+            if (
+                name == "bcrypt"
+                and spec == "3.1.22"
+                and block.startswith("GIT\n")
+                and remotes == [BCRYPT_REMOTE]
+                and re.findall(r"^  revision: (.+)$", block, re.MULTILINE)
+                == [BCRYPT_REVISION]
+            ):
+                if name in specs:
+                    raise ValueError("conflicting bcrypt dependencies")
+                git[name] = BCRYPT_SHA
+            elif name in git or (
+                name in recipes
+                and (
+                    not block.startswith("GEM\n")
+                    or remotes
+                    not in (["https://rubygems.org/"], ["https://rubygems.org"])
+                )
             ):
                 raise ValueError(
                     f"cannot substitute RubyGems source for {name} from another registry, git or path"
@@ -128,7 +146,7 @@ def extension_rows(text, pins=None, resolve=None):
             raise ValueError(f"expected one locked {name} version")
         version = versions.pop()
         hashes = {}
-        if separator:
+        if separator and name not in git:
             for spec, digest in re.findall(
                 rf"^  {re.escape(name)} \(([^)]+)\) sha256=([0-9a-f]{{64}})$",
                 checksums,
@@ -140,8 +158,8 @@ def extension_rows(text, pins=None, resolve=None):
             if set(hashes) != specs[name]:
                 raise ValueError(f"missing or inconsistent checksums for {name}")
         key = (name, version)
-        digest = hashes.get(version) or sources.get(key)
-        pin = (pins or {}).get(key)
+        digest = git.get(name) or hashes.get(version) or sources.get(key)
+        pin = None if name in git else (pins or {}).get(key)
         if digest and pin and pin != digest:
             raise ValueError(f"source pin conflicts with checksum for {name}")
         digest = digest or pin
@@ -203,6 +221,7 @@ def main():
     ]:
         (out / name).symlink_to(sdk / name)
     for name in [
+        "git_gems.py",
         "build_gems.py",
         "link_reactor.sh",
         "stdlib.py",
