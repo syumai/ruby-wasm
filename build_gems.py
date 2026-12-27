@@ -21,6 +21,7 @@ gems = work / "gems"
 gems.mkdir(exist_ok=True)
 if not fake.exists():
     raise SystemExit("Build the CRuby SDK first with make wasm")
+seen = {}
 for line in (root / "extensions.lock").read_text().splitlines():
     name, version, digest, ext, feature = line.split()
     if not re.fullmatch(r"[\w-]+", name) or not re.fullmatch(r"[\w.-]+", version):
@@ -41,12 +42,17 @@ for line in (root / "extensions.lock").read_text().splitlines():
     if hashlib.sha256(file.read_bytes()).hexdigest() != digest:
         raise ValueError(file)
     target = gems / name
-    if target.exists():
-        shutil.rmtree(target)
-    with tarfile.open(file) as gem:
-        data = gem.extractfile("data.tar.gz").read()
-    with tarfile.open(fileobj=io.BytesIO(data)) as archive:
-        archive.extractall(target, filter="data")
+    if name in seen:
+        if seen[name] != (version, digest):
+            raise ValueError(f"conflicting builds for {name}")
+    else:
+        seen[name] = (version, digest)
+        if target.exists():
+            shutil.rmtree(target)
+        with tarfile.open(file) as gem:
+            data = gem.extractfile("data.tar.gz").read()
+        with tarfile.open(fileobj=io.BytesIO(data)) as archive:
+            archive.extractall(target, filter="data")
     directory = target / ext
     options = []
     extra = []
@@ -54,6 +60,8 @@ for line in (root / "extensions.lock").read_text().splitlines():
     env.pop("CC", None)
     env.pop("PKG_CONFIG_PATH", None)
     env["PKG_CONFIG_LIBDIR"] = str(work / "sql")
+    if name == "puma":
+        env["PUMA_DISABLE_SSL"] = "1"
     if name == "sqlite3":
         sql = work / "sql"
         sql.mkdir(exist_ok=True)
@@ -105,9 +113,24 @@ for line in (root / "extensions.lock").read_text().splitlines():
         env=env,
         check=True,
     )
-    subprocess.run(["make", "-j4", "static"], cwd=directory, env=env, check=True)
+    make = ["make", "-j4", "static"]
+    if name == "bootsnap":
+        make.append(f"cppflags=-include {root / 'wasi_mkstemp.h'}")
+    subprocess.run(make, cwd=directory, env=env, check=True)
     static = directory / (Path(feature).name + ".a")
     if not static.exists():
         raise ValueError(f"{static} missing, check extension feature name")
+    if name == "prism":
+        # CRuby embeds its own Prism. Isolate the gem's parser symbols.
+        nm = subprocess.check_output([sdk / "llvm-nm", static], text=True)
+        symbols = sorted(set(re.findall(r"^\w+ [TDB] (\w+)$", nm, re.MULTILINE)))
+        if not symbols:
+            raise ValueError("no Prism symbols")
+        header = directory / "locked.h"
+        header.write_text("".join(f"#define {s} locked_{s}\n" for s in symbols))
+        subprocess.run(["make", "clean"], cwd=directory, env=env, check=True)
+        subprocess.run(
+            [*make, f"cppflags=-include {header}"], cwd=directory, env=env, check=True
+        )
     libs.extend([static, *extra])
 (work / "gem-libs").write_text("".join(f'"{lib.relative_to(root)}"\n' for lib in libs))

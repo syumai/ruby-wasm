@@ -1,8 +1,8 @@
 """Register selected CRuby sources as lazy static features in the reactor."""
 
-from pathlib import Path
-import tarfile
 import io
+import tarfile
+from pathlib import Path
 
 
 def library(name, root):
@@ -17,6 +17,8 @@ def library(name, root):
         return contents.extractfile("lib/" + path).read()
 
 
+entries = [line.split() for line in Path("extensions.lock").read_text().splitlines()]
+locked = {row[0]: row[1] for row in entries}
 print("#include <ruby.h>")
 print("extern void ruby_init_ext(const char *, void (*)(void));")
 print("extern void Init_parser(void), Init_generator(void);")
@@ -38,7 +40,10 @@ features = [
 ]
 for i, name in enumerate(features):
     root = "ext/json/lib" if name.startswith("json") else "lib"
-    data = library(name, root)
+    if name.startswith("json") and "json" in locked:
+        data = Path(".wasmify/gems/json/lib", name + ".rb").read_bytes()
+    else:
+        data = library(name, root)
     print(f"static void load_{i}(void) {{")
     print("static const char source[] = {")
     for start in range(0, len(data), 32):
@@ -66,18 +71,31 @@ extensions = [
     "digest/sha2",
 ]
 print("void register_stdlib(void) {")
-for enc in "utf_16be utf_16le utf_32be utf_32le iso_8859_1 windows_1252 euc_jp windows_31j shift_jis".split():
+for enc in ["utf_16be", "utf_16le", "utf_32be", "utf_32le", "iso_8859_1", "windows_1252", "euc_jp", "windows_31j", "shift_jis"]:
     print(f'extern void Init_{enc}(void); ruby_init_ext("enc/{enc}.so", Init_{enc});')
 for (
     trans
-) in "utf_16_32 single_byte japanese japanese_euc japanese_sjis iso2022".split():
+) in ["utf_16_32", "single_byte", "japanese", "japanese_euc", "japanese_sjis", "iso2022"]:
     print(
         f'extern void Init_trans_{trans}(void); ruby_init_ext("enc/trans/{trans}.so", Init_trans_{trans});'
     )
-for entry in Path("extensions.lock").read_text().splitlines():
-    extensions.append(entry.split()[4])
+if "json" in locked:
+    print("VALUE versions = rb_hash_new();")
+    for name, version in locked.items():
+        print(
+            f'rb_hash_aset(versions, rb_str_new_cstr("{name}"), rb_obj_freeze(rb_str_new_cstr("{version}")));'
+        )
+    print('rb_define_global_const("GRUBY_NATIVE_GEMS", rb_obj_freeze(versions));')
+for _, _, _, _, feature in entries:
+    if feature not in extensions and feature not in (
+        "json/ext/parser",
+        "json/ext/generator",
+    ):
+        extensions.append(feature)
 for feature in extensions:
     init = "Init_" + feature.split("/")[-1]
+    if feature == "prism/prism":
+        init = "locked_Init_prism"
     print(f'extern void {init}(void); ruby_init_ext("{feature}.so", {init});')
 print('ruby_init_ext("json/ext/parser.so", Init_parser);')
 print('ruby_init_ext("json/ext/generator.so", Init_generator);')

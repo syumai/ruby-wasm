@@ -131,3 +131,22 @@ extra C libraries needs an explicit cross-build recipe like SQLite in
 [build_gems.py](build_gems.py). Shared objects built for the host cannot
 be loaded into the guest. After regeneration check Go compiler flags and
 rerun the benchmarks because function and package numbers can change.
+
+## Static extensions from Gemfile.lock
+
+After `make wasm`, run `python3 bundle.py /path/to/Gemfile.lock /tmp/ruby-app`.
+Use Python 3.12+ and a host Ruby with YAML (set GRUBY_BASERUBY to its absolute
+path if needed). Only build trusted applications. The gems' extconf.rb and
+Makefiles run on the host. Each build writes to a fresh directory and
+publishes the reactor, standard library and Wasmify Go sources under
+`/tmp/ruby-app/current` on success. The standard SDK stays in place.
+
+The [recipe list](bundle.py) covers sqlite3, json, date, bigdecimal, msgpack,
+erb, prism, websocket-driver, racc, bootsnap, debug, puma (without SSL) and rbs.
+This profile requires json, date and bigdecimal to replace core extensions.
+It accepts one numeric version per recipe with Bundler CHECKSUMS. For a lock
+with only platform binaries, a separately pinned source archive is required
+(currently sqlite3 2.9.6). Other gems receive no native build. In particular,
+io-console, nio4r and nokogiri have no WASI recipes here. Check the frozen
+GRUBY_NATIVE_GEMS hash in the guest for the compiled versions. The application
+still supplies the matching Ruby libraries through its bundle.
