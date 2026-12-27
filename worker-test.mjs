@@ -35,6 +35,10 @@ const parsed = await withLib.evaluate(
   'require "strscan"; StringScanner.new("42").scan_integer',
 );
 assert.equal(parsed.value, "42", JSON.stringify(parsed));
+const size = await withLib.evaluate(
+  'require "objspace"; ObjectSpace.memsize_of("x" * 1024) >= 1024',
+);
+assert.equal(size.value, "true", JSON.stringify(size));
 withLib.close();
 
 const native = instantiate(module, readFileSync("ruby-stdlib.zip"));

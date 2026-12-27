@@ -17,6 +17,7 @@ with zipfile.ZipFile("ruby-stdlib.zip", "w") as z:
         "ext/digest/sha2/lib",
         "ext/strscan/lib",
         "ext/ripper/lib",
+        "ext/objspace/lib",
         "ext/psych/lib",
         "../.wasmify/decimal/lib",
     ]:

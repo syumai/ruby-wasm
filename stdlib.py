@@ -53,6 +53,7 @@ for i, name in enumerate(features):
 extensions = [
     "zlib",
     "ripper",
+    "objspace",
     "etc",
     "psych",
     "bigdecimal",

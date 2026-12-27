@@ -14,6 +14,9 @@ for file in .wasmify/yaml/src/*.c ruby-src/ext/psych/*.c; do
     compile -I.wasmify/yaml/include -Iruby-src/ext/psych -DYAML_VERSION_MAJOR=0 -DYAML_VERSION_MINOR=2 -DYAML_VERSION_PATCH=5 '-DYAML_VERSION_STRING="0.2.5"' "$file" -o ".wasmify/ext/${file##*/}.o"
 done
 compile '-DSYSCONFDIR="/etc"' ruby-src/ext/etc/etc.c -o .wasmify/ext/etc.o
+for file in objspace objspace_dump object_tracing; do
+    compile "ruby-src/ext/objspace/$file.c" -o ".wasmify/ext/$file.o"
+done
 for file in ripper ripper_init eventids1 eventids2; do
     compile -DRIPPER -Iruby-src/ext/ripper "ruby-src/ext/ripper/$file.c" -o ".wasmify/ext/$file.o"
 done
