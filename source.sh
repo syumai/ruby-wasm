@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -eu
-archive=.wasmify/ruby.tar.xz
+archive=.wasmify/ruby-4.1.0.tar.xz
 if [ ! -f "$archive" ]; then
-    curl -fSL --retry 3 https://cache.ruby-lang.org/pub/ruby/3.4/ruby-3.4.9.tar.xz -o "$archive"
+    curl -fSL --retry 3 https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0.tar.xz -o "$archive"
 fi
-echo "4231c54072601a171faed1699f105985e9971c94cd382b78feb4eb44eec2dd1a  $archive" | shasum -a 256 -c -
+echo "8376efd7f7bc01d7ab3af91da06f84eac2116092a06f1d01123eef4c0aba0236  $archive" | shasum -a 256 -c -
 rm -rf ruby-src
 mkdir ruby-src
 tar xf "$archive" --strip-components=1 -C ruby-src

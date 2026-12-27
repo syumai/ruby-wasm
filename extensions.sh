@@ -1,6 +1,6 @@
 # CRuby ships BigDecimal as a bundled gem.
 mkdir -p .wasmify/decimal .wasmify/yaml
-tar xf ruby-src/gems/bigdecimal-3.1.8.gem -C .wasmify/decimal data.tar.gz
+tar xf ruby-src/gems/bigdecimal-4.1.4.gem -C .wasmify/decimal data.tar.gz
 tar xzf .wasmify/decimal/data.tar.gz -C .wasmify/decimal
 for file in bigdecimal missing; do
     compile -DHAVE_LABS -DHAVE_LLABS -DHAVE_ISFINITE -DHAVE_RB_RATIONAL_NUM -DHAVE_RB_RATIONAL_DEN -DHAVE_RB_COMPLEX_REAL -DHAVE_RB_COMPLEX_IMAG -DHAVE_RB_OPTS_EXCEPTION_P -DHAVE_RB_CATEGORY_WARN -DHAVE_CONST_RB_WARN_CATEGORY_DEPRECATED -DHAVE_RUBY_ATOMIC_H -DHAVE_RUBY_INTERNAL_HAS_BUILTIN_H -DHAVE_RUBY_INTERNAL_STATIC_ASSERT_H ".wasmify/decimal/ext/bigdecimal/$file.c" -o ".wasmify/ext/decimal_$file.o"
@@ -23,7 +23,6 @@ done
 for trans in transdb utf_16_32 single_byte japanese japanese_euc japanese_sjis iso2022; do
     compile -DEXTSTATIC=1 "ruby-src/enc/trans/$trans.c" -o ".wasmify/ext/trans_$trans.o"
 done
-compile ruby-src/ext/pathname/pathname.c -o .wasmify/ext/pathname.o
 if [ ! -f .wasmify/zlib.tar.gz ]; then
     curl -fLsS --retry 3 https://zlib.net/fossils/zlib-1.3.1.tar.gz -o .wasmify/zlib.tar.gz
 fi

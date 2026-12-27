@@ -11,6 +11,7 @@ function start() {
 }
 const a = start(),
   b = start();
+assert.equal(a.eval("RUBY_VERSION").value, '"4.1.0"');
 assert.equal(
   a.eval('require "json"; JSON.parse(JSON.generate([6,7])).reduce(:*)').value,
   "42",

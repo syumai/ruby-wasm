@@ -1,6 +1,6 @@
 # ruby-wasm
 
-CRuby 3.4.9 as a WASI Preview 1 reactor. Each instance has one Ruby VM and
+CRuby 4.1.0 as a WASI Preview 1 reactor. Each instance has one Ruby VM and
 a persistent top-level binding. Create a fresh instance per REPL or tenant.
 Local variables, methods, constants and mutations survive evaluations, including
 changes made before an exception. Evaluation returns Ruby's `inspect` text.
@@ -67,22 +67,22 @@ The build follows [perl-wasm](https://github.com/goccy/perl-wasm)'s
 embedding lifecycle and [Wasmify](https://github.com/goccy/wasmify)'s
 protobuf bridge. CRuby's own cross-build handles its generated sources.
 The final link uses CRuby's Asyncify runtime for stack scanning and Ruby
-exceptions. [wasi.patch](wasi.patch) reduces the initial fiber pool and
-skips unsupported mprotect guard pages on WASI.
+exceptions. [wasi.patch](wasi.patch) increases the Asyncify buffers used by
+setjmp, GC and fibers. CRuby skips mprotect guard pages on WASI.
 
 The selected libraries in [stdlib.py](stdlib.py) are registered lazily,
 including the static JSON parser and generator. The full standard library,
-RubyGems, dynamic native extensions, subprocesses and native threads are
-outside this build. See [CRuby source](https://cache.ruby-lang.org/pub/ruby/3.4/ruby-3.4.9.tar.xz),
+dynamic native extensions, subprocesses and native threads are
+outside this build. See [CRuby source](https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0.tar.xz),
 [licenses](licenses) and [Wasmify license](LICENSE.wasmify). The metering
 script is adapted from sandbox-workers (MIT).
 
 ## Application extensions
 
-The reactor also statically links StringIO, StringScanner, Date, Monitor,
+The reactor also statically links StringIO, StringScanner, Date,
 Digest (MD5, SHA-1 and SHA-2), BigDecimal, Psych with libyaml, Ripper,
-Pathname, Etc and zlib. Go's embedded filesystem supplies their Ruby
-loaders and additional pure Ruby libraries. The standalone Worker image
+Etc and zlib. Go's embedded filesystem supplies their Ruby
+loaders, Monitor, Pathname and additional Ruby libraries. The standalone Worker image
 contains only the Ruby sources listed in stdlib.py. The build also generates
 the encoding registry and links selected UTF, single-byte and Japanese
 encodings. Longer require chains use larger Asyncify buffers for setjmp,
