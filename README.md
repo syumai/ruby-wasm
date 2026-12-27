@@ -55,7 +55,7 @@ strings without NUL. The handle is local to the instance.
 
 ## Build
 
-Use Go 1.25+, Node 22+, npm, Python 3, a host Ruby 3.4+ with development
+Use Go 1.25+, Node 22+, npm, Python 3.12+, a host Ruby 3.4+ with development
 tools, GNU make, curl, patch, tar and shasum. Run `make wasm` to download
 and verify CRuby, compile libruby with wasi-sdk 31, generate the bridge
 with Wasmify v0.8.0, link the reactor, apply Binaryen 130 Asyncify and
@@ -88,7 +88,7 @@ the encoding registry and links selected UTF, single-byte and Japanese
 encodings. Longer require chains use larger Asyncify buffers for setjmp,
 fibers and GC. The 64 MiB Worker memory limit still applies.
 
-Run `make wasm` here and then `make stdlib` in go-ruby when updating
+Run `make wasm` here and then `make generate` in go-ruby when updating
 CRuby. Licenses for the pinned native dependencies are in licenses/.
 
 Pass the bytes of `ruby-stdlib.zip` as the second argument to
@@ -96,3 +96,38 @@ Pass the bytes of `ruby-stdlib.zip` as the second argument to
 The archive includes the Ruby half of extensions such as StringScanner.
 The Go package embeds a copy of the same archive. Neither build installs
 gems from the network at runtime.
+
+## Building C extensions
+
+The extension workflow follows [gperl's XS build](https://github.com/goccy/go-perl).
+The SDK is the prepared ruby-wasm checkout. It supplies the matching CRuby
+headers, target rbconfig, wasm32-wasi-fake.rb, static library and wasi-sdk.
+The extension's own extconf.rb runs on the host and generates a Makefile
+for the guest. Only build trusted gems. Their configuration scripts and
+Makefiles execute on your machine.
+
+[extensions.lock](extensions.lock) pins each source gem by name, version,
+SHA-256, directory containing extconf.rb and require path for the C feature.
+The standard build includes msgpack 1.8.8 and sqlite3 2.12.0. SQLite uses
+the amalgamation bundled in the gem, with dynamic extension loading and
+native threads disabled. The scripts link the archives into the reactor,
+register Init functions with CRuby and package Ruby sources and default
+gem specifications. The host needs Python 3.12+ and Ruby with YAML support.
+Set GRUBY_BASERUBY to an absolute host Ruby path if necessary.
+
+After a full make wasm, update the lock file for a trusted gem and run
+these commands with go-ruby checked out next to ruby-wasm.
+
+```sh
+../go-ruby/bin/gruby ext build -sdk .
+make relink
+make -C ../go-ruby generate
+make -C ../go-ruby gruby
+```
+
+The first command alone builds the static libraries. Changing the linked
+feature set requires regenerating the Wasm and Go artifacts. A gem requiring
+extra C libraries needs an explicit cross-build recipe like SQLite in
+[build_gems.py](build_gems.py). Shared objects built for the host cannot
+be loaded into the guest. After regeneration check Go compiler flags and
+rerun the benchmarks because function and package numbers can change.

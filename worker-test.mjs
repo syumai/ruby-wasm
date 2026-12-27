@@ -36,3 +36,14 @@ const parsed = await withLib.evaluate(
 );
 assert.equal(parsed.value, "42", JSON.stringify(parsed));
 withLib.close();
+
+const native = instantiate(module, readFileSync("ruby-stdlib.zip"));
+const packed = await native.evaluate(
+  'require "msgpack"; MessagePack.unpack([42].to_msgpack).first',
+);
+assert.equal(packed.value, "42", JSON.stringify(packed));
+const db = await native.evaluate(
+  "require 'sqlite3'; SQLite3::Database.new(':memory:').get_first_value('SELECT 42')",
+);
+assert.equal(db.value, "42", JSON.stringify(db));
+native.close();
