@@ -3,12 +3,12 @@
 import hashlib
 import io
 import os
-from pathlib import Path
 import re
 import shutil
 import subprocess
 import tarfile
 import urllib.request
+from pathlib import Path
 
 root = Path(__file__).resolve().parent
 work = root / ".wasmify"
