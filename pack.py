@@ -62,7 +62,7 @@ main.write_text(source.replace(dependency(count - 1), tails))
 # offset into LDPSW without a literal pool. Keep the offset dynamic.
 for chunk in root.glob('p*/p*_pure.go'):
     src = chunk.read_text()
-    pattern = 'g = m.G2\n\t\th = *(*int32)(unsafe.Add(a, uint32(g)))\n\t\ti = m.G2\n\t\tj = *(*int32)(unsafe.Add(a, uint32(i)+4))'
+    pattern = 'oU = m.G2\n\toV = *(*int32)(unsafe.Add(a, uint32(oU)))\n\toW = m.G2\n\toX = *(*int32)(unsafe.Add(a, uint32(oW)+4))'
     if pattern in src:
-        src = src.replace(pattern, pattern.replace('g = m.G2', 'g = dynamicOffset(m.G2)'))
+        src = src.replace(pattern, pattern.replace('oU = m.G2', 'oU = dynamicOffset(m.G2)'))
         chunk.write_text(src + '\n//go:noinline\nfunc dynamicOffset(i int32) int32 { return i }\n')
