@@ -19,14 +19,9 @@ static int boot(int argc, char **argv) {
     int status;
     void *node = ruby_options(argc, argv);
     if (!ruby_executable_node(node, &status) || ruby_exec_node(node)) return 0;
-    // Mirror miniinit.c for the three statically linked encodings.
-    extern void rb_encdb_declare(const char *);
-    extern int rb_encdb_alias(const char *, const char *);
-    rb_encdb_declare("ASCII-8BIT");
-    rb_encdb_declare("US-ASCII");
-    rb_encdb_declare("UTF-8");
-    rb_encdb_alias("BINARY", "ASCII-8BIT");
-    rb_encdb_alias("ASCII", "US-ASCII");
+    extern void Init_encdb(void), Init_transdb(void);
+    Init_encdb();
+    Init_transdb();
     register_stdlib();
     scope = rb_const_get(rb_cObject, rb_intern("TOPLEVEL_BINDING"));
     rb_gc_register_address(&scope);

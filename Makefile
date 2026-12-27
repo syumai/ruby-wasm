@@ -9,6 +9,7 @@ wasm: tools
 	bash source.sh
 	bash bridge.sh
 	bash link.sh
+	python3 pack_stdlib.py ruby-src
 	node instrument.mjs
 	npm test
 

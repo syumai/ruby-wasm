@@ -32,3 +32,18 @@ assert.equal(a.eval("exit 7").exit, 7);
 assert.equal(a.close(), 0);
 assert.throws(() => a.eval("1"));
 assert.equal(b.close(), 0);
+const extensions = start();
+assert.equal(
+  extensions.eval('require "stringio"; StringIO.new("42").read.to_i').value,
+  "42",
+);
+assert.equal(
+  extensions.eval('require "zlib"; Zlib.inflate(Zlib.deflate("42")).to_i')
+    .value,
+  "42",
+);
+assert.equal(
+  extensions.eval('"日本語".encode("UTF-16LE").bytesize').value,
+  "6",
+);
+extensions.close();

@@ -16,9 +16,23 @@ export function instantiate(module, archive = null, options = {}) {
     outputBytes: limits.outputBytes,
     outputChunks: limits.outputChunks,
   });
+  // The read-only /stdlib ZIP has no symlinks. CRuby realpath expects
+  // EINVAL for a non-link. The WASI shim returns ENOTSUP for readlink.
+  const wasi = host.imports.wasi_snapshot_preview1;
+  const readlink = wasi.path_readlink;
+  wasi.path_readlink = (fd, ...args) => {
+    const rc = readlink(fd, ...args);
+    return archive && fd === 3 && rc === 58 ? 28 : rc;
+  };
   const instance = new WebAssembly.Instance(module, host.imports);
   host.wasi.initialize(instance);
   const session = createSession(instance, limits.interpreterResponseBytes);
+  if (archive) {
+    const setup = session.eval(
+      '$LOAD_PATH.unshift("/stdlib", "/stdlib/wasm32-wasi"); nil',
+    );
+    if (!setup.ok) throw new Error(setup.error);
+  }
   if (options.cwd !== undefined) {
     if (!options.cwd.startsWith("/") || options.cwd.includes("\0"))
       throw new Error("Invalid cwd");

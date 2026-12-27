@@ -76,3 +76,23 @@ RubyGems, dynamic native extensions, subprocesses and native threads are
 outside this build. See [CRuby source](https://cache.ruby-lang.org/pub/ruby/3.4/ruby-3.4.9.tar.xz),
 [licenses](licenses) and [Wasmify license](LICENSE.wasmify). The metering
 script is adapted from sandbox-workers (MIT).
+
+## Application extensions
+
+The reactor also statically links StringIO, StringScanner, Date, Monitor,
+Digest (MD5, SHA-1 and SHA-2), BigDecimal, Psych with libyaml, Ripper,
+Pathname, Etc and zlib. Go's embedded filesystem supplies their Ruby
+loaders and additional pure Ruby libraries. The standalone Worker image
+contains only the Ruby sources listed in stdlib.py. The build also generates
+the encoding registry and links selected UTF, single-byte and Japanese
+encodings. Longer require chains use larger Asyncify buffers for setjmp,
+fibers and GC. The 64 MiB Worker memory limit still applies.
+
+Run `make wasm` here and then `make stdlib` in go-ruby when updating
+CRuby. Licenses for the pinned native dependencies are in licenses/.
+
+Pass the bytes of `ruby-stdlib.zip` as the second argument to
+`instantiate(module, archive)` to mount the Ruby sources in the Worker.
+The archive includes the Ruby half of extensions such as StringScanner.
+The Go package embeds a copy of the same archive. Neither build installs
+gems from the network at runtime.

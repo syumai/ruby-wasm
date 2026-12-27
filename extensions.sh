@@ -1,0 +1,36 @@
+# CRuby ships BigDecimal as a bundled gem.
+mkdir -p .wasmify/decimal .wasmify/yaml
+tar xf ruby-src/gems/bigdecimal-3.1.8.gem -C .wasmify/decimal data.tar.gz
+tar xzf .wasmify/decimal/data.tar.gz -C .wasmify/decimal
+for file in bigdecimal missing; do
+    compile -DHAVE_LABS -DHAVE_LLABS -DHAVE_ISFINITE -DHAVE_RB_RATIONAL_NUM -DHAVE_RB_RATIONAL_DEN -DHAVE_RB_COMPLEX_REAL -DHAVE_RB_COMPLEX_IMAG -DHAVE_RB_OPTS_EXCEPTION_P -DHAVE_RB_CATEGORY_WARN -DHAVE_CONST_RB_WARN_CATEGORY_DEPRECATED -DHAVE_RUBY_ATOMIC_H -DHAVE_RUBY_INTERNAL_HAS_BUILTIN_H -DHAVE_RUBY_INTERNAL_STATIC_ASSERT_H ".wasmify/decimal/ext/bigdecimal/$file.c" -o ".wasmify/ext/decimal_$file.o"
+done
+if [ ! -f .wasmify/yaml.tar.gz ]; then
+    curl -fLsS --retry 3 https://pyyaml.org/download/libyaml/yaml-0.2.5.tar.gz -o .wasmify/yaml.tar.gz
+fi
+echo 'c642ae9b75fee120b2d96c712538bd2cf283228d2337df2cf2988e3c02678ef4  .wasmify/yaml.tar.gz' | shasum -a 256 -c -
+tar xf .wasmify/yaml.tar.gz --strip-components=1 -C .wasmify/yaml
+for file in .wasmify/yaml/src/*.c ruby-src/ext/psych/*.c; do
+    compile -I.wasmify/yaml/include -Iruby-src/ext/psych -DYAML_VERSION_MAJOR=0 -DYAML_VERSION_MINOR=2 -DYAML_VERSION_PATCH=5 '-DYAML_VERSION_STRING="0.2.5"' "$file" -o ".wasmify/ext/${file##*/}.o"
+done
+compile '-DSYSCONFDIR="/etc"' ruby-src/ext/etc/etc.c -o .wasmify/ext/etc.o
+for file in ripper ripper_init eventids1 eventids2; do
+    compile -DRIPPER -Iruby-src/ext/ripper "ruby-src/ext/ripper/$file.c" -o ".wasmify/ext/$file.o"
+done
+for enc in encdb utf_16be utf_16le utf_32be utf_32le iso_8859_1 windows_1252 euc_jp windows_31j shift_jis; do
+    compile -DONIG_ENC_REGISTER=rb_enc_register "ruby-src/enc/$enc.c" -o ".wasmify/ext/$enc.o"
+done
+for trans in transdb utf_16_32 single_byte japanese japanese_euc japanese_sjis iso2022; do
+    compile -DEXTSTATIC=1 "ruby-src/enc/trans/$trans.c" -o ".wasmify/ext/trans_$trans.o"
+done
+compile ruby-src/ext/pathname/pathname.c -o .wasmify/ext/pathname.o
+if [ ! -f .wasmify/zlib.tar.gz ]; then
+    curl -fLsS --retry 3 https://zlib.net/fossils/zlib-1.3.1.tar.gz -o .wasmify/zlib.tar.gz
+fi
+echo '9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23  .wasmify/zlib.tar.gz' | shasum -a 256 -c -
+mkdir -p .wasmify/zlib
+tar xf .wasmify/zlib.tar.gz --strip-components=1 -C .wasmify/zlib
+for file in adler32 crc32 deflate infback inffast inflate inftrees trees zutil compress uncompr; do
+    compile -DHAVE_UNISTD_H -I.wasmify/zlib ".wasmify/zlib/$file.c" -o ".wasmify/ext/z_$file.o"
+done
+compile -I.wasmify/zlib -DOS_CODE=OS_UNIX -DHAVE_CRC32_COMBINE -DHAVE_ADLER32_COMBINE -DHAVE_TYPE_Z_CRC_T -DHAVE_ZLIB_SIZE_T_FUNCS ruby-src/ext/zlib/zlib.c -o .wasmify/ext/zlib.o

@@ -22,3 +22,36 @@
          if (mprotect(page, RB_PAGE_SIZE, PROT_NONE) < 0) {
              munmap(allocation->base, count*stride);
              rb_raise(rb_eFiberError, "can't set a guard page: %s", ERRNOMSG);
+--- a/wasm/setjmp.h
++++ b/wasm/setjmp.h
+@@ -5,7 +5,7 @@
+ #include <stdbool.h>
+ 
+ #ifndef WASM_SETJMP_STACK_BUFFER_SIZE
+-# define WASM_SETJMP_STACK_BUFFER_SIZE 6144
++# define WASM_SETJMP_STACK_BUFFER_SIZE 24576
+ #endif
+ 
+ struct __rb_wasm_asyncify_jmp_buf {
+--- a/wasm/machine.c
++++ b/wasm/machine.c
+@@ -3,7 +3,7 @@
+ #include "wasm/asyncify.h"
+ 
+ #ifndef WASM_SCAN_STACK_BUFFER_SIZE
+-# define WASM_SCAN_STACK_BUFFER_SIZE 6144
++# define WASM_SCAN_STACK_BUFFER_SIZE 131072
+ #endif
+ 
+ struct asyncify_buf {
+--- a/wasm/fiber.h
++++ b/wasm/fiber.h
+@@ -4,7 +4,7 @@
+ #include <stdbool.h>
+ 
+ #ifndef WASM_FIBER_STACK_BUFFER_SIZE
+-# define WASM_FIBER_STACK_BUFFER_SIZE 6144
++# define WASM_FIBER_STACK_BUFFER_SIZE 65536
+ #endif
+ 
+ struct __rb_wasm_asyncify_fiber_ctx {

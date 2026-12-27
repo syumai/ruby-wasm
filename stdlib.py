@@ -17,7 +17,15 @@ for i, name in enumerate(features):
     print('0};')
     print('VALUE scope = rb_funcall(rb_const_get(rb_cObject, rb_intern("TOPLEVEL_BINDING")), rb_intern("dup"), 0);')
     print(f'rb_funcall(scope, rb_intern("eval"), 2, rb_utf8_str_new_cstr(source), rb_str_new_cstr("{name}.rb")); }}')
+extensions = ['zlib', 'pathname', 'ripper', 'etc', 'psych', 'bigdecimal', 'stringio', 'strscan', 'monitor', 'date_core', 'digest', 'digest/md5', 'digest/sha1', 'digest/sha2']
 print('void register_stdlib(void) {')
+for enc in 'utf_16be utf_16le utf_32be utf_32le iso_8859_1 windows_1252 euc_jp windows_31j shift_jis'.split():
+    print(f'extern void Init_{enc}(void); ruby_init_ext("enc/{enc}.so", Init_{enc});')
+for trans in 'utf_16_32 single_byte japanese japanese_euc japanese_sjis iso2022'.split():
+    print(f'extern void Init_trans_{trans}(void); ruby_init_ext("enc/trans/{trans}.so", Init_trans_{trans});')
+for feature in extensions:
+    init = 'Init_' + feature.split('/')[-1]
+    print(f'extern void {init}(void); ruby_init_ext("{feature}.so", {init});')
 print('ruby_init_ext("json/ext/parser.so", Init_parser);')
 print('ruby_init_ext("json/ext/generator.so", Init_generator);')
 for i, name in enumerate(features):

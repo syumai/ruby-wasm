@@ -57,3 +57,12 @@ tails = "\n\t".join(dependency(i) for i in range(count - lanes, count))
 if source.count(dependency(count - 1)) != 1:
     raise ValueError("missing final chunk import")
 main.write_text(source.replace(dependency(count - 1), tails))
+
+# Go 1.27.5 arm64 incorrectly fuses adjacent loads at a large constant
+# offset into LDPSW without a literal pool. Keep the offset dynamic.
+for chunk in root.glob('p*/p*_pure.go'):
+    src = chunk.read_text()
+    pattern = 'g = m.G2\n\t\th = *(*int32)(unsafe.Add(a, uint32(g)))\n\t\ti = m.G2\n\t\tj = *(*int32)(unsafe.Add(a, uint32(i)+4))'
+    if pattern in src:
+        src = src.replace(pattern, pattern.replace('g = m.G2', 'g = dynamicOffset(m.G2)'))
+        chunk.write_text(src + '\n//go:noinline\nfunc dynamicOffset(i int32) int32 { return i }\n')

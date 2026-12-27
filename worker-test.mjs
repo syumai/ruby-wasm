@@ -30,3 +30,9 @@ const other = instantiate(module, null, { limits: { outputBytes: 10 } });
 assert.equal((await other.evaluate("defined?(x)")).value, "nil");
 await assert.rejects(other.evaluate('puts "a" * 20'), /output/i);
 assert.equal(other.invalid, true);
+const withLib = instantiate(module, readFileSync("ruby-stdlib.zip"));
+const parsed = await withLib.evaluate(
+  'require "strscan"; StringScanner.new("42").scan_integer',
+);
+assert.equal(parsed.value, "42", JSON.stringify(parsed));
+withLib.close();
