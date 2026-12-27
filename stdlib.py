@@ -38,6 +38,11 @@ features = [
     "delegate",
     "find",
 ]
+if (
+    "json" in locked
+    and not Path(".wasmify/gems/json/lib/json/ext/generator/state.rb").exists()
+):
+    features.remove("json/ext/generator/state")
 for i, name in enumerate(features):
     root = "ext/json/lib" if name.startswith("json") else "lib"
     if name.startswith("json") and "json" in locked:
@@ -71,15 +76,30 @@ extensions = [
     "digest/sha2",
 ]
 print("void register_stdlib(void) {")
-for enc in ["utf_16be", "utf_16le", "utf_32be", "utf_32le", "iso_8859_1", "windows_1252", "euc_jp", "windows_31j", "shift_jis"]:
+for enc in [
+    "utf_16be",
+    "utf_16le",
+    "utf_32be",
+    "utf_32le",
+    "iso_8859_1",
+    "windows_1252",
+    "euc_jp",
+    "windows_31j",
+    "shift_jis",
+]:
     print(f'extern void Init_{enc}(void); ruby_init_ext("enc/{enc}.so", Init_{enc});')
-for (
-    trans
-) in ["utf_16_32", "single_byte", "japanese", "japanese_euc", "japanese_sjis", "iso2022"]:
+for trans in [
+    "utf_16_32",
+    "single_byte",
+    "japanese",
+    "japanese_euc",
+    "japanese_sjis",
+    "iso2022",
+]:
     print(
         f'extern void Init_trans_{trans}(void); ruby_init_ext("enc/trans/{trans}.so", Init_trans_{trans});'
     )
-if "json" in locked:
+if Path("lock-profile").exists() or "json" in locked:
     print("VALUE versions = rb_hash_new();")
     for name, version in locked.items():
         print(

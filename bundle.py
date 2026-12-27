@@ -1,12 +1,15 @@
-"""Build an isolated reactor from source gems pinned by a checksummed lockfile."""
+"""Build an isolated reactor from source gems pinned by an application lockfile."""
 
+import argparse
 import hashlib
+import json
 import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.request
 from pathlib import Path
 
 sdk = Path(__file__).resolve().parent
@@ -14,10 +17,16 @@ sdk = Path(__file__).resolve().parent
 sources = {
     (
         "sqlite3",
+        "2.10.2",
+    ): "f1ea68cd3287f8a49f39a088ac9e4bd0ef4e7f394c3d4a60dd4c7e44b0566964",
+    (
+        "sqlite3",
         "2.9.6",
-    ): "956fe606956420d04ac7157d3ace620c8caba2135b2e05c76e483493da24d08e"
+    ): "956fe606956420d04ac7157d3ace620c8caba2135b2e05c76e483493da24d08e",
 }
 recipes = {
+    "strscan": "strscan strscan",
+    "stringio": "stringio stringio",
     "sqlite3": "sqlite3 sqlite3/sqlite3_native",
     "json": "json/ext/parser json/ext/parser json/ext/generator json/ext/generator",
     "bigdecimal": "bigdecimal bigdecimal",
@@ -34,34 +43,111 @@ recipes = {
 }
 
 
-def extension_rows(text):
-    _, separator, checksums = text.partition("\nCHECKSUMS\n")
-    if not separator:
-        raise ValueError("expected Gemfile.lock with CHECKSUMS")
-    for name in ("io-console", "nio4r", "nokogiri"):
-        if re.search(rf"^    {name} \(", text, re.MULTILINE):
-            print(f"No WASI native recipe for {name}", file=sys.stderr)
+def registry_digest(name, version):
+    url = f"https://rubygems.org/api/v2/rubygems/{name}/versions/{version}.json?platform=ruby"
+    with urllib.request.urlopen(url, timeout=30) as response:
+        data = json.load(response)
+    if (data["name"], data["version"], data["platform"]) != (name, version, "ruby"):
+        raise ValueError(f"unexpected source metadata for {name} {version}")
+    return data["sha"]
+
+
+def read_pins(path):
+    pins = {}
+    for row in path.read_text().splitlines():
+        name, version, digest, _, _ = row.split()
+        if pins.setdefault((name, version), digest) != digest:
+            raise ValueError(f"conflicting source pins for {name}")
+    return pins
+
+
+def extension_rows(text, pins=None, resolve=None):
+    text = text.replace("\r\n", "\n")
+    body, separator, checksums = text.partition("\nCHECKSUMS\n")
+    specs = {}
+    for block in re.split(r"\n\s*\n", body):
+        if block.split("\n")[0] not in ("GEM", "GIT", "PATH", "PLUGIN"):
+            continue
+        remotes = re.findall(r"^  remote: (.+)$", block, re.MULTILINE)
+        for name, spec in re.findall(
+            r"^    ([\w.-]+) \(([^)]+)\)$", block, re.MULTILINE
+        ):
+            if (
+                name
+                in (
+                    "io-console",
+                    "nio4r",
+                    "nokogiri",
+                    "psych",
+                    "pg",
+                    "mysql2",
+                    "ffi",
+                    "bcrypt",
+                    "oj",
+                    "rugged",
+                    "grpc",
+                    "google-protobuf",
+                    "zlib",
+                    "openssl",
+                    "sassc",
+                    "unf_ext",
+                    "yajl-ruby",
+                    "eventmachine",
+                    "redcarpet",
+                    "ox",
+                    "commonmarker",
+                )
+                and name not in specs
+            ):
+                print(f"No locked WASI native recipe for {name}", file=sys.stderr)
+            if name in recipes and (
+                not block.startswith("GEM\n")
+                or remotes not in (["https://rubygems.org/"], ["https://rubygems.org"])
+            ):
+                raise ValueError(
+                    f"cannot substitute RubyGems source for {name} from another registry, git or path"
+                )
+            specs.setdefault(name, set()).add(spec)
+    if not specs:
+        raise ValueError("no Bundler specs found")
+    if recipes.keys() & specs.keys() and not separator and pins is None and not resolve:
+        raise ValueError(
+            "Gemfile.lock lacks CHECKSUMS. Generate source pins with --plan --resolve"
+        )
     rows = []
     for name, recipe in recipes.items():
-        specs = re.findall(rf"^    {re.escape(name)} \(([^)]+)\)$", text, re.MULTILINE)
-        if not specs and name not in ("json", "date", "bigdecimal"):
+        if name not in specs:
             continue
-        matches = re.findall(
-            rf"^  {re.escape(name)} \(([0-9.]+)(-[\w-]+)?\) sha256=([0-9a-f]{{64}})$",
-            checksums,
-            re.MULTILINE,
-        )
-        if not specs or set(specs) != {v + platform for v, platform, _ in matches}:
-            raise ValueError(f"missing or inconsistent checksums for {name}")
-        versions = {v for v, _, _ in matches}
+        versions = set()
+        for spec in specs[name]:
+            match = re.fullmatch(r"(\d+(?:\.\d+)*)(?:-[\w.-]+)?", spec)
+            if not match:
+                raise ValueError(f"unsupported {name} version: {spec}")
+            versions.add(match[1])
         if len(versions) != 1:
-            raise ValueError(f"expected one checksummed {name} version")
+            raise ValueError(f"expected one locked {name} version")
         version = versions.pop()
-        digest = next(
-            (h for _, platform, h in matches if not platform),
-            sources.get((name, version)),
-        )
-        if not digest:
+        hashes = {}
+        if separator:
+            for spec, digest in re.findall(
+                rf"^  {re.escape(name)} \(([^)]+)\) sha256=([0-9a-f]{{64}})$",
+                checksums,
+                re.MULTILINE,
+            ):
+                if spec in hashes:
+                    raise ValueError(f"duplicate checksum for {name} {spec}")
+                hashes[spec] = digest
+            if set(hashes) != specs[name]:
+                raise ValueError(f"missing or inconsistent checksums for {name}")
+        key = (name, version)
+        digest = hashes.get(version) or sources.get(key)
+        pin = (pins or {}).get(key)
+        if digest and pin and pin != digest:
+            raise ValueError(f"source pin conflicts with checksum for {name}")
+        digest = digest or pin
+        if not digest and resolve:
+            digest = resolve(name, version)
+        if not digest or not re.fullmatch("[a-f0-9]{64}", digest):
             raise ValueError(f"no pinned source gem for {name} {version}")
         fields = iter(recipe.split())
         for ext, feature in zip(fields, fields):
@@ -70,10 +156,31 @@ def extension_rows(text):
 
 
 def main():
-    lock = Path(sys.argv[1]).resolve()
-    dest = Path(sys.argv[2]).resolve()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("lock", type=Path)
+    parser.add_argument("dest", type=Path)
+    parser.add_argument("--resolve", action="store_true")
+    parser.add_argument("--plan", action="store_true")
+    parser.add_argument("--pins", type=Path)
+    parser.add_argument("--wasm-only", action="store_true")
+    args = parser.parse_args()
+    lock = args.lock.resolve()
+    dest = args.dest.resolve()
     original = lock.read_bytes()
-    rows = extension_rows(original.decode())
+    if args.plan and args.wasm_only:
+        parser.error("--plan and --wasm-only cannot be combined")
+    if args.resolve and not args.plan:
+        parser.error("--resolve requires --plan")
+    pins = read_pins(args.pins) if args.pins else None
+    rows = extension_rows(
+        original.decode(), pins, registry_digest if args.resolve else None
+    )
+    if args.plan:
+        dest.mkdir(exist_ok=True, parents=True)
+        (dest / "extensions.lock").write_text("".join(rows))
+        print(f"Wrote {len(rows)} features to {dest / 'extensions.lock'}")
+        return
+    selected = {line.split()[0] for line in rows}
     if not (sdk / ".wasmify/reactor.o").exists():
         raise SystemExit("Prepare the CRuby SDK with make wasm first")
     dest.mkdir(exist_ok=True, parents=True)
@@ -104,11 +211,19 @@ def main():
     ]:
         shutil.copy2(sdk / name, out / name)
     shutil.copytree(sdk / "proto", out / "proto")
+    overridden = {
+        "date": "date_",
+        "bigdecimal": "decimal_",
+        "strscan": "strscan.o",
+        "stringio": "stringio.o",
+    }
+    skip = tuple(prefix for name, prefix in overridden.items() if name in selected)
     for obj in (sdk / ".wasmify/ext").glob("*.o"):
-        if not obj.name.startswith(("date_", "decimal_")):
+        if not obj.name.startswith(skip):
             shutil.copyfile(obj, work / "ext" / obj.name)
     shutil.copyfile(sdk / ".wasmify/reactor.o", work / "reactor.o")
     (out / "extensions.lock").write_text("".join(rows))
+    (out / "lock-profile").touch()
     env = os.environ.copy()
 
     def run(*args):
@@ -132,9 +247,13 @@ def main():
         "-o",
         ".wasmify/stdlib.o",
     )
-    run("bash", "link_reactor.sh")
+    json_objects = []
+    if "json" not in selected:
+        json_objects = [sdk / ".wasmify" / obj for obj in ("parser.o", "generator.o")]
+    run("bash", "link_reactor.sh", *json_objects)
     run(sys.executable, sdk / "pack_bundle.py", sdk)
-    run("bash", "generate.sh")
+    if not args.wasm_only:
+        run("bash", "generate.sh")
     if lock.read_bytes() != original:
         raise ValueError("Gemfile.lock changed during build")
     (out / "lock.sha256").write_text(hashlib.sha256(original).hexdigest() + "\n")

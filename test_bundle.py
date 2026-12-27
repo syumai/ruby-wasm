@@ -6,7 +6,7 @@ from bundle import extension_rows
 def lock(*extra):
     specs = ("json (2.21.2)", "date (3.5.1)", "bigdecimal (4.1.2)", *extra)
     return (
-        "GEM\n  specs:\n"
+        "GEM\n  remote: https://rubygems.org/\n  specs:\n"
         + "".join(f"    {s}\n" for s in specs)
         + "\nCHECKSUMS\n"
         + "".join(f"  {s} sha256={'a' * 64}\n" for s in specs)
@@ -36,3 +36,47 @@ class LockedExtensions(unittest.TestCase):
         ]:
             with self.assertRaises(ValueError):
                 extension_rows(text)
+
+    def test_sparse_project(self):
+        body = "GEM\n  remote: https://rubygems.org/\n  specs:\n    rack (3.2.7)\n"
+        self.assertEqual(extension_rows(body), [])
+        self.assertEqual(
+            extension_rows(
+                body + "    strscan (3.2.1)\n", pins={("strscan", "3.2.1"): "a" * 64}
+            )[0].split()[-1],
+            "strscan",
+        )
+
+    def test_no_checksums_can_use_reviewed_pins(self):
+        old = lock("stringio (3.2.0)").split("CHECKSUMS")[0]
+        rows = extension_rows(old, resolve=lambda *_: "a" * 64)
+        pins = {(row.split()[0], row.split()[1]): row.split()[2] for row in rows}
+        self.assertEqual(extension_rows(old.replace("\n", "\r\n"), pins=pins), rows)
+        with self.assertRaisesRegex(ValueError, "no pinned source"):
+            extension_rows(old.replace("3.2.0", "3.2.1"), pins=pins)
+
+    def test_resolver_does_not_override_checksums(self):
+        with self.assertRaisesRegex(ValueError, "conflicts"):
+            extension_rows(lock(), pins={("json", "2.21.2"): "b" * 64})
+        with self.assertRaisesRegex(ValueError, "inconsistent"):
+            extension_rows(
+                lock().replace("sha256=", "bad="), resolve=lambda *_: "a" * 64
+            )
+        self.assertEqual(
+            extension_rows(lock(), resolve=lambda *_: self.fail()),
+            extension_rows(lock()),
+        )
+
+    def test_refuse_substitution_of_private_or_git_source(self):
+        for bad in [
+            lock().replace("GEM", "PATH"),
+            lock().replace("GEM", "GIT"),
+            lock().replace("rubygems.org", "example.org"),
+        ]:
+            with self.assertRaisesRegex(ValueError, "cannot substitute"):
+                extension_rows(bad, resolve=lambda *_: self.fail())
+
+    def test_platform_specific_releases(self):
+        app = lock("sqlite3 (2.11.0-arm64-darwin)", "sqlite3 (2.11.0-x86_64-linux-gnu)")
+        rows = extension_rows(app, resolve=lambda *_: "b" * 64)
+        self.assertEqual(rows[0].split()[2], "b" * 64)
