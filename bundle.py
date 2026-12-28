@@ -216,7 +216,6 @@ def main():
         "binding.h",
         "buf.yaml",
         "buf.gen.yaml",
-        "image.go.in",
         "wasmify.json",
         "wasi_mkstemp.h",
     ]:
@@ -226,7 +225,7 @@ def main():
         "build_gems.py",
         "link_reactor.sh",
         "stdlib.py",
-        "pack.py",
+        "tune_codegen.py",
         "generate.sh",
     ]:
         shutil.copy2(sdk / name, out / name)

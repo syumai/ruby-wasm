@@ -1,26 +1,11 @@
-"""Pack wasm2go's initial memory image. Fail on an unknown generator layout."""
-import gzip
+"""Tune Go compilation while preserving wasm2go's native data.bin embedding."""
 from pathlib import Path
 
 root = Path("build/internal/internal/wasm2go")
 main = root / "wasm2go.go"
-image = root / "data.bin"
 source = main.read_text()
-declaration = "//go:embed data.bin\nvar wasm2goData_data_bin []byte"
-initializer = "func initData_0(m *base.Module) {"
-if source.count(declaration) != 1 or source.count(initializer) != 1:
+if not (root / "data.bin").is_file() or "//go:embed data.bin\n" not in source:
     raise ValueError("unexpected wasm2go data layout")
-
-# initData_0 copies the image into the private memory of each module.
-# Inflate lazily and only once, including when Run is called concurrently.
-source = source.replace(declaration, "//go:embed data.bin.gz\nvar compressedImage []byte")
-source = source.replace(initializer, initializer + "\n\twasm2goData_data_bin := initialImage()")
-with image.with_suffix(".bin.gz").open("wb") as dst:
-    with gzip.GzipFile(filename="", mode="wb", fileobj=dst, mtime=0) as packed:
-        packed.write(image.read_bytes())
-main.write_text(source)
-image.unlink()
-(root / "image.go").write_bytes(Path("image.go.in").read_bytes())
 
 # wasm2go v0.9.1 emits one chain of blank imports, independently of the
 # actual calls (//go:linkname). Split it into ten chains to bound compiler

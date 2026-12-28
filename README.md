@@ -79,7 +79,11 @@ tools, GNU make, curl, patch, tar and shasum. Run `make wasm` to download
 and verify CRuby, compile libruby with wasi-sdk 31, generate the bridge
 with Wasmify v0.8.0, link the reactor, apply Binaryen 130 Asyncify and
 instrument the Worker copy. `make generate` translates the checked-in
-reactor with protoc-gen-wasmify-go and wasm2go v0.9.1. The Go checkout
+reactor with protoc-gen-wasmify-go and wasm2go v0.9.1. As in perlwasm2go,
+the generated Go package embeds wasm2go's `data.bin` directly. It supplies
+the initial contents of each interpreter's linear memory.
+
+The Go checkout
 uses `make sync` to import that output.
 
 The build follows [perl-wasm](https://github.com/goccy/perl-wasm)'s
