@@ -12,6 +12,7 @@ import tempfile
 import urllib.request
 from pathlib import Path
 
+import notices
 from git_gems import BCRYPT_REMOTE, BCRYPT_REVISION, BCRYPT_SHA
 
 sdk = Path(__file__).resolve().parent
@@ -271,6 +272,7 @@ def main():
         json_objects = [sdk / ".wasmify" / obj for obj in ("parser.o", "generator.o")]
     run("bash", "link_reactor.sh", *json_objects)
     run(sys.executable, sdk / "pack_bundle.py", sdk)
+    notices.stage(sdk, out)
     if not args.wasm_only:
         run("bash", "generate.sh")
     if lock.read_bytes() != original:

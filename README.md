@@ -1,5 +1,9 @@
 # ruby-wasm
 
+**[Distribution and third-party licenses](DISTRIBUTION.md)**
+
+Include the CRuby and linked library notices with Wasm downloads. The project’s [MIT license](LICENSE) covers its original code.
+
 CRuby 4.1.0 as a WASI Preview 1 reactor. Each instance has one Ruby VM and
 a persistent top-level binding. Create a fresh instance per REPL or tenant.
 Local variables, methods, constants and mutations survive evaluations, including
