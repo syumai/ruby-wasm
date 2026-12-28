@@ -171,6 +171,26 @@ extra C libraries needs an explicit cross-build recipe like SQLite in
 be loaded into the guest. After regeneration check Go compiler flags and
 rerun the benchmarks because function and package numbers can change.
 
+## Reusable gruby gem packages
+
+After `make wasm`, set `GRUBY_SDK` to the absolute path of this checkout.
+Use Python 3.12+ and a host Ruby with YAML. Only build trusted sources.
+From the application directory run
+
+```sh
+gruby ext build -o gems.grubyext -prelink -lock Gemfile.lock
+gruby build -ext gems.grubyext -o app main.rb
+```
+
+[gem_package.py](gem_package.py) also accepts source archives and exact
+gem versions through `gruby ext build`. The gem's own extconf.rb and make
+targets produce WASI static archives. The linker combines them with CRuby
+and keeps default gems that were not overridden. The SDK caches translations
+in `.wasmify/linked-gems`. A prelinked package includes the translated
+reactor for reuse without this checkout. See the
+[gruby SDK guide](https://github.com/syumai/go-ruby/tree/main/ext)
+for limits and distribution notices.
+
 ## Static extensions from Gemfile.lock
 
 After `make wasm`, run `python3 bundle.py /path/to/Gemfile.lock /tmp/ruby-app`.

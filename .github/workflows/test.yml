@@ -10,7 +10,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: python3 -m unittest test_notices
+      - run: python3 -m unittest test_notices test_bundle test_gem_package
       - run: python3 notices.py --strict > "$RUNNER_TEMP/THIRD-PARTY-NOTICES.txt"
       - run: npm ci
       - run: npm test

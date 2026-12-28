@@ -199,6 +199,16 @@ def main():
         (dest / "extensions.lock").write_text("".join(rows))
         print(f"Wrote {len(rows)} features to {dest / 'extensions.lock'}")
         return
+    out = build(rows, dest, args.wasm_only)
+    if lock.read_bytes() != original:
+        raise ValueError("Gemfile.lock changed during build")
+    (out / "lock.sha256").write_text(hashlib.sha256(original).hexdigest() + "\n")
+    link = dest / (out.name + ".tmp")
+    link.symlink_to(out.name)
+    link.replace(dest / "current")
+
+
+def prepare(rows, dest):
     selected = {line.split()[0] for line in rows}
     if not (sdk / ".wasmify/reactor.o").exists():
         raise SystemExit("Prepare the CRuby SDK with make wasm first")
@@ -243,12 +253,22 @@ def main():
     shutil.copyfile(sdk / ".wasmify/reactor.o", work / "reactor.o")
     (out / "extensions.lock").write_text("".join(rows))
     (out / "lock-profile").touch()
+    return out
+
+
+def build(rows, dest, wasm_only=False, install=None):
+    out = prepare(rows, dest)
+    selected = {line.split()[0] for line in rows}
+    work = out / ".wasmify"
     env = os.environ.copy()
 
     def run(*args):
         subprocess.run(args, cwd=out, env=env, check=True)
 
-    run(sys.executable, "build_gems.py")
+    if install:
+        install(out)
+    else:
+        run(sys.executable, "build_gems.py")
     with (work / "stdlib.c").open("wb") as f:
         subprocess.run([sys.executable, "stdlib.py"], cwd=out, stdout=f, check=True)
     run(
@@ -272,14 +292,9 @@ def main():
     run("bash", "link_reactor.sh", *json_objects)
     run(sys.executable, sdk / "pack_bundle.py", sdk)
     notices.stage(sdk, out)
-    if not args.wasm_only:
+    if not wasm_only:
         run("bash", "generate.sh")
-    if lock.read_bytes() != original:
-        raise ValueError("Gemfile.lock changed during build")
-    (out / "lock.sha256").write_text(hashlib.sha256(original).hexdigest() + "\n")
-    link = dest / (out.name + ".tmp")
-    link.symlink_to(out.name)
-    link.replace(dest / "current")
+    return out
 
 
 if __name__ == "__main__":

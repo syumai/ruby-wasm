@@ -15,6 +15,8 @@ versions = {
 names = {"sqlite3", "msgpack", "bcrypt", "racc"} | (
     {"date", "bigdecimal", "json", "strscan", "stringio"} & versions.keys()
 )
+if Path("gem-packages").exists():
+    names.update(versions)
 with zipfile.ZipFile("ruby-stdlib.zip", "w") as z:
 
     def write(name, data):
@@ -42,3 +44,13 @@ with zipfile.ZipFile("ruby-stdlib.zip", "w") as z:
 end
 """
         write(f"specifications/default/{name}-{version}.gemspec", spec.encode())
+
+    # RBS looks for these alongside lib/ using __dir__.
+    if "rbs" in versions:
+        for folder in ("core", "stdlib", "schema"):
+            for file in sorted((root / "rbs" / folder).rglob("*")):
+                if file.is_file():
+                    write(
+                        "gem-data/" + str(file.relative_to(root / "rbs")),
+                        file.read_bytes(),
+                    )
