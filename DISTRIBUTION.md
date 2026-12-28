@@ -1,7 +1,15 @@
 # Redistribution of ruby-wasm
 
-Ship this file, LICENSE, LICENSE.wasmify and the licenses/ directory alongside
-the distributed artifacts. For browser or Worker downloads, make the same
+Run `sh package.sh` from a clean checkout to package the standard Wasm modules, JavaScript adapters and standard library
+with these files. The archive is written to `build/ruby-wasm.tar.gz`.
+
+Ship `LICENSE`, `LICENSE-RUBY`, `LICENSE-BSDL`, `LICENSE.wasmify`,
+`DISTRIBUTION.md`, `extensions.lock` and the complete `licenses/` directory
+with the distributed artifacts. Alternatively, ship the reviewed output of
+`python3 notices.py --strict` from the corresponding checkout or use
+`python3 notices.py /tmp/ruby-app/current --strict` for a custom build.
+
+For browser or Worker downloads, make the same
 notices available to the recipient with the download. Preserve the upstream
 copyright notices, conditions, disclaimers and applicable NOTICE files.
 

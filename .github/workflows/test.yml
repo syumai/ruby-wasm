@@ -1,5 +1,5 @@
 name: Test
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
@@ -10,5 +10,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - run: python3 -m unittest test_notices
+      - run: python3 notices.py --strict > "$RUNNER_TEMP/THIRD-PARTY-NOTICES.txt"
       - run: npm ci
       - run: npm test
+      - name: Package runtime and licenses
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        run: sh package.sh
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: ruby-wasm-distribution
+          path: build/ruby-wasm.tar.gz
+          if-no-files-found: error

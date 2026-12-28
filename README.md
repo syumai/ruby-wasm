@@ -1,11 +1,24 @@
 # ruby-wasm
 
-**[Distribution and third-party licenses](DISTRIBUTION.md)**
+[![CI](https://github.com/syumai/ruby-wasm/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/syumai/ruby-wasm/actions/workflows/test.yml)
 
-Include the CRuby and linked library notices with Wasm downloads. The project’s [MIT license](LICENSE) covers its original code.
+**Run CRuby 4.1.0 as a stateful WASI Preview 1 reactor.**
 
-CRuby 4.1.0 as a WASI Preview 1 reactor. Each instance has one Ruby VM and
-a persistent top-level binding. Create a fresh instance per REPL or tenant.
+Built with [Wasmify](https://github.com/goccy/wasmify), this project follows
+[perl-wasm](https://github.com/goccy/perl-wasm). It supplies the interpreter for
+[go-ruby](https://github.com/syumai/go-ruby), whose Go API and CLI draw on
+[go-perl](https://github.com/goccy/go-perl).
+
+## Highlights
+
+- [ruby.wasm](ruby.wasm) runs on a WASI host and feeds the Go translation.
+- [ruby-worker.wasm](ruby-worker.wasm) adds metering for sandbox-workers.
+- [ruby-stdlib.zip](ruby-stdlib.zip) carries selected standard library files.
+- [Static extensions](#static-extensions-from-gemfilelock) can be built
+  against a project's locked gem versions.
+
+Each instance has one Ruby VM and a persistent top-level binding.
+Create a fresh instance per REPL or tenant.
 Local variables, methods, constants and mutations survive evaluations, including
 changes made before an exception. Evaluation returns Ruby's `inspect` text.
 
@@ -49,7 +62,9 @@ host, initialize the instance, then call `createSession(instance)` from
 [ruby.mjs](ruby.mjs). Use `eval(code, filename)` and `close()`. The WASI host
 receives stdout and stderr. Close runs Ruby cleanup. Use a separate host
 limit for untrusted code. The [Go package and gruby](https://github.com/syumai/go-ruby)
-use wasm2go's translated version of this module.
+use the translated interpreter distributed as
+[rubywasm2go](https://github.com/syumai/rubywasm2go), following
+[perlwasm2go](https://github.com/goccy/perlwasm2go).
 
 The [Wasmify service](proto/ruby.proto) has methods w_0_2 (new), w_0_1
 (eval) and w_0_0 (close). The first byte of the eval result identifies
@@ -125,9 +140,13 @@ these commands with go-ruby checked out next to ruby-wasm.
 ```sh
 ../go-ruby/bin/gruby ext build -sdk .
 make relink
-make -C ../go-ruby generate
+make -C ../go-ruby generate LOCAL_RUNTIME=1
 make -C ../go-ruby gruby
 ```
+
+Use a dedicated go-ruby checkout for this local build. `LOCAL_RUNTIME=1`
+binds the bridge to your generated runtime. For the shared module, follow
+[the release workflow](https://github.com/syumai/go-ruby/blob/main/docs/development.md#refresh-the-standard-interpreter).
 
 The first command alone builds the static libraries. Changing the linked
 feature set requires regenerating the Wasm and Go artifacts. A gem requiring
@@ -177,8 +196,46 @@ are rejected. Existing lockfiles stay unchanged. Add `--wasm-only` to a
 build to skip Go generation. Run `python3 -m unittest test_bundle` to check
 the source selection rules.
 
-Export the standard reactor notices with `python3 notices.py --strict > notices.txt`.
-For a trusted application build use
-`python3 notices.py /tmp/ruby-app/current --strict > app-notices.txt`.
-Review any REVIEW.txt sections. Separately shipped application code,
-assets and Go modules need their own notices.
+## License
+
+- **Original ruby-wasm code** is available under [MIT](LICENSE). Preserve
+  [Wasmify’s MIT notice](LICENSE.wasmify) with the generated bridge.
+- **Both Wasm modules and the standard library ZIP** contain CRuby-derived
+  code. The WASI patches, static extensions and Worker metering are described
+  in [distribution notes](DISTRIBUTION.md).
+- **CRuby 4.1.0** is distributed under a choice of the
+  [Ruby License](LICENSE-RUBY) or [BSD-2-Clause](LICENSE-BSDL). This project
+  uses the BSD option where available. Both files reproduce `COPYING` and
+  `BSDL` from the [pinned CRuby release](https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0.tar.xz).
+  Individual files and bundled libraries can have separate terms. See
+  [LEGAL](licenses/LEGAL) and [third-party notices](licenses/).
+
+Run [`sh package.sh`](package.sh) from the repository root to include
+the license texts and third-party notices alongside the runtime in one archive.
+
+### Using ruby-wasm in your own project
+
+- **Source distribution.** If you copy or vendor this repository, keep
+  the upstream notices, conditions and disclaimers. This checkout includes
+  prebuilt runtime files.
+- **Shipping a runtime.** For a Wasm download, Worker bundle or translated
+  executable, include the BSD copyright, conditions and disclaimer and all
+  applicable third-party notices with the release. For browser downloads,
+  make these materials available alongside the download.
+- **Your Ruby code.** Running a script does not change its license. Check
+  any gems, application assets and host libraries you redistribute separately.
+
+Generate the notices for the standard runtime from this checkout.
+
+```sh
+python3 notices.py --strict > THIRD-PARTY-NOTICES.txt
+```
+
+For an application-specific build, use its own staged license files.
+
+```sh
+python3 notices.py /tmp/ruby-app/current --strict > THIRD-PARTY-NOTICES.txt
+```
+
+Review any `REVIEW.txt` entries and resolve missing notices before release.
+This is a summary, not legal advice. The license texts govern.

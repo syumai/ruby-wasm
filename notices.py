@@ -3,9 +3,12 @@
 import re
 import shutil
 
+ROOT_FILES = ("LICENSE", "LICENSE.wasmify", "DISTRIBUTION.md")
+RUBY_TERMS = {"licenses/BSDL": "LICENSE-BSDL", "licenses/COPYING": "LICENSE-RUBY"}
+
 
 def stage(sdk, out):
-    for name in ("LICENSE", "LICENSE.wasmify", "DISTRIBUTION.md"):
+    for name in (*ROOT_FILES, *RUBY_TERMS.values()):
         shutil.copyfile(sdk / name, out / name)
     dest = out / "licenses"
     shutil.copytree(sdk / "licenses", dest)
@@ -38,13 +41,26 @@ def stage(sdk, out):
 
 
 def report(root, stream):
-    files = [root / name for name in ("LICENSE", "LICENSE.wasmify", "DISTRIBUTION.md")]
+    files = [root / name for name in ROOT_FILES]
+    # Older isolated builds only have the upstream paths.
+    for upstream, alias in RUBY_TERMS.items():
+        original = (root / upstream).read_bytes()
+        if (root / alias).exists():
+            if original != (root / alias).read_bytes():
+                raise ValueError(f"license mismatch: {upstream} and {alias}")
+            files.append(root / alias)
     files.extend(sorted((root / "licenses").rglob("*")))
     if not (root / "licenses/extensions.lock").is_file():
         files.append(root / "extensions.lock")
     missing = False
     for file in files:
         if file.is_dir():
+            continue
+        alias = RUBY_TERMS.get(file.relative_to(root).as_posix())
+        if alias and (root / alias).exists():
+            stream.write(
+                f"\n===== {file.relative_to(root)} (see {alias}) =====\n".encode()
+            )
             continue
         data = file.read_bytes()
         missing |= file.name == "REVIEW.txt" or (

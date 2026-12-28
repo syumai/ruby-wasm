@@ -8,5 +8,10 @@ echo "8376efd7f7bc01d7ab3af91da06f84eac2116092a06f1d01123eef4c0aba0236  $archive
 rm -rf ruby-src
 mkdir ruby-src
 tar xf "$archive" --strip-components=1 -C ruby-src
+cmp ruby-src/COPYING LICENSE-RUBY
+cmp ruby-src/BSDL LICENSE-BSDL
+for notice in COPYING COPYING.ja BSDL LEGAL GPL; do
+    cmp "ruby-src/$notice" "licenses/$notice"
+done
 patch -d ruby-src -p1 < wasi.patch
 bash config.sh
