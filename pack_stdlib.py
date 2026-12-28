@@ -32,6 +32,9 @@ with zipfile.ZipFile("ruby-stdlib.zip", "w") as z:
                 zipfile.ZipInfo(str(name)), file.read_bytes(), zipfile.ZIP_DEFLATED
             )
 
+    if any(line.startswith("bcrypt ") for line in Path("extensions.lock").read_text().splitlines()):
+        z.writestr(zipfile.ZipInfo("openssl.rb"), Path("openssl_random.rb").read_bytes(), zipfile.ZIP_DEFLATED)
+
     config = (src / "rbconfig.rb").read_text()
     config = config.replace(
         str(src.resolve().parent / ".wasmify" / "wasi-sdk"), "/opt/wasi-sdk"

@@ -11,7 +11,7 @@ def stage(sdk, out):
     for name in (*ROOT_FILES, *RUBY_TERMS.values()):
         shutil.copyfile(sdk / name, out / name)
     dest = out / "licenses"
-    shutil.copytree(sdk / "licenses", dest)
+    shutil.copytree(sdk / "licenses", dest, ignore=shutil.ignore_patterns("native"))
     manifest = out / "extensions.lock"
     shutil.copyfile(manifest, dest / "extensions.lock")
     gems = {tuple(line.split()[:2]) for line in manifest.read_text().splitlines()}

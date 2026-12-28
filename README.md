@@ -131,7 +131,10 @@ Makefiles execute on your machine.
 
 [extensions.lock](extensions.lock) pins each source gem by name, version,
 SHA-256, directory containing extconf.rb and require path for the C feature.
-The standard build includes msgpack 1.8.8 and sqlite3 2.12.0. SQLite uses
+The standard build links the C extensions for msgpack 1.8.8, sqlite3 2.12.0,
+bcrypt 3.1.22 and Racc 1.8.1. For bcrypt salts the standalone Worker
+provides only OpenSSL::Random.random_bytes using CRuby Random.urandom.
+SQLite uses
 the amalgamation bundled in the gem, with dynamic extension loading and
 native threads disabled. The scripts link the archives into the reactor,
 register Init functions with CRuby and package Ruby sources and default

@@ -12,8 +12,8 @@ versions = {
 }
 # The application supplies its other Ruby libraries through Bundler. Ensure
 # the core files loaded before Bundler also match the new native components.
-names = {"sqlite3", "msgpack"} | (
-    {"date", "bigdecimal", "json", "bcrypt", "strscan", "stringio"} & versions.keys()
+names = {"sqlite3", "msgpack", "bcrypt", "racc"} | (
+    {"date", "bigdecimal", "json", "strscan", "stringio"} & versions.keys()
 )
 with zipfile.ZipFile("ruby-stdlib.zip", "w") as z:
 
@@ -22,6 +22,8 @@ with zipfile.ZipFile("ruby-stdlib.zip", "w") as z:
 
     with zipfile.ZipFile(sdk / "ruby-stdlib.zip") as orig:
         for name in orig.namelist():
+            if name == "openssl.rb" and "bcrypt" not in versions:
+                continue
             if name.split("/")[0].removesuffix(".rb") in names or name.startswith(
                 "specifications/default/"
             ):

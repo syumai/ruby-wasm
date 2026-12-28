@@ -99,7 +99,7 @@ for trans in [
     print(
         f'extern void Init_trans_{trans}(void); ruby_init_ext("enc/trans/{trans}.so", Init_trans_{trans});'
     )
-if Path("lock-profile").exists() or "json" in locked:
+if Path("lock-profile").exists() or locked:
     print("VALUE versions = rb_hash_new();")
     for name, version in locked.items():
         print(

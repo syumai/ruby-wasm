@@ -50,4 +50,10 @@ const db = await native.evaluate(
   "require 'sqlite3'; SQLite3::Database.new(':memory:').get_first_value('SELECT 42')",
 );
 assert.equal(db.value, "42", JSON.stringify(db));
+const parser = await native.evaluate('require "racc/parser"; Racc::Parser.racc_runtime_type');
+assert.equal(parser.value, '"c"', JSON.stringify(parser));
+const password = await native.evaluate(
+  'require "bcrypt"; h = BCrypt::Password.create("tea", cost: 4); $LOADED_FEATURES.include?("bcrypt_ext.so") && h == "tea" && !(h == "water")',
+);
+assert.equal(password.value, "true", JSON.stringify(password));
 native.close();
