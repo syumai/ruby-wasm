@@ -28,3 +28,7 @@ relink:
 	python3 pack_stdlib.py ruby-src
 	node instrument.mjs
 	npm test
+
+.PHONY: purego
+purego:
+	sh purego.sh

@@ -100,6 +100,15 @@ outside this build. See [CRuby source](https://cache.ruby-lang.org/pub/ruby/4.1/
 [licenses](licenses) and [Wasmify license](LICENSE.wasmify). The metering
 script is adapted from sandbox-workers (MIT).
 
+## Reactor without external gem extensions
+
+After `make wasm`, run `make purego` to create a separate reactor and Go
+translation under `build/purego/`. The link uses an empty gem library list
+and registers no external gem features. The standard build stays intact.
+This profile retains CRuby and its standard extensions. The
+[gruby build flag](https://github.com/syumai/go-ruby#build-without-external-c-extensions)
+selects the corresponding interpreter and supplies the portable gem backends.
+
 ## Application extensions
 
 The reactor also statically links StringIO, StringScanner, Date,
