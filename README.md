@@ -74,7 +74,7 @@ strings without NUL. The handle is local to the instance.
 
 ## Build
 
-Use Go 1.25+, Node 22+, npm, Python 3.12+, a host Ruby 3.4+ with development
+Use Go 1.27.5+, Node 22+, npm, Python 3.12+, a host Ruby 3.4+ with development
 tools, GNU make, curl, patch, tar and shasum. Run `make wasm` to download
 and verify CRuby, compile libruby with wasi-sdk 31, generate the bridge
 with Wasmify v0.8.0, link the reactor, apply Binaryen 130 Asyncify and
