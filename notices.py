@@ -21,7 +21,7 @@ def stage(sdk, out):
                 file.is_file()
                 and not file.is_symlink()
                 and re.fullmatch(
-                    r"(license|licence|copying|copyright|notice|legal|bsdl)([._-].*)?",
+                    r"(mit-license|license|licence|copying|copyright|notice|legal|bsdl)([._-].*)?",
                     file.name,
                     re.IGNORECASE,
                 )
@@ -35,3 +35,36 @@ def stage(sdk, out):
             (target / "REVIEW.txt").write_text(
                 f"No top-level license found for {name} {version}. Check upstream before redistribution.\n"
             )
+
+
+def report(root, stream):
+    files = [root / name for name in ("LICENSE", "LICENSE.wasmify", "DISTRIBUTION.md")]
+    files.extend(sorted((root / "licenses").rglob("*")))
+    if not (root / "licenses/extensions.lock").is_file():
+        files.append(root / "extensions.lock")
+    missing = False
+    for file in files:
+        if file.is_dir():
+            continue
+        data = file.read_bytes()
+        missing |= file.name == "REVIEW.txt" or (
+            not data.strip() and file.name != "extensions.lock"
+        )
+        stream.write(f"\n===== {file.relative_to(root)} =====\n".encode())
+        stream.write(data + b"\n")
+    return missing
+
+
+if __name__ == "__main__":
+    import argparse
+    import sys
+    from pathlib import Path
+
+    parser = argparse.ArgumentParser(
+        description="Print notices for a trusted SDK or isolated build"
+    )
+    parser.add_argument("root", type=Path, nargs="?", default=Path(__file__).parent)
+    parser.add_argument("--strict", action="store_true")
+    args = parser.parse_args()
+    if report(args.root, sys.stdout.buffer) and args.strict:
+        sys.exit("Unresolved notices")

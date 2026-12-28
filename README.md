@@ -176,3 +176,9 @@ takes precedence. Incomplete CHECKSUMS sections and conflicting digests
 are rejected. Existing lockfiles stay unchanged. Add `--wasm-only` to a
 build to skip Go generation. Run `python3 -m unittest test_bundle` to check
 the source selection rules.
+
+Export the standard reactor notices with `python3 notices.py --strict > notices.txt`.
+For a trusted application build use
+`python3 notices.py /tmp/ruby-app/current --strict > app-notices.txt`.
+Review any REVIEW.txt sections. Separately shipped application code,
+assets and Go modules need their own notices.
