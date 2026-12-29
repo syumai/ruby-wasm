@@ -16,6 +16,66 @@ typedef struct {
     native_string strings[];
 } native_frame;
 
+// The guest owns the allocation. The native ABI only accepts pointer-free
+// payloads. A spare zero byte follows the data for the checked span protocol.
+typedef struct {
+    VALUE type;
+    size_t length;
+    uint64_t alignment;
+    unsigned char bytes[];
+} native_data;
+
+static void native_mark(void *p) {
+    if (p) rb_gc_mark(((native_data *)p)->type);
+}
+static size_t native_size(const void *p) {
+    if (!p) return 0;
+    return sizeof(native_data) + ((const native_data *)p)->length + 1;
+}
+static const rb_data_type_t native_type = {
+    .wrap_struct_name = "gruby/native",
+    .function = {.dmark = native_mark, .dfree = RUBY_TYPED_DEFAULT_FREE, .dsize = native_size},
+    .flags = RUBY_TYPED_FREE_IMMEDIATELY
+};
+
+static VALUE native_base;
+
+static VALUE native_wrap(VALUE self, VALUE klass, VALUE type, VALUE bytes) {
+    Check_Type(klass, T_CLASS);
+    if (rb_class_inherited_p(klass, native_base) != Qtrue || klass == native_base)
+        rb_raise(rb_eTypeError, "expected a native SDK class");
+    Check_Type(type, T_STRING);
+    Check_Type(bytes, T_STRING);
+    if (RSTRING_LEN(bytes) > GRUBY_LIMIT) rb_raise(rb_eArgError, "payload too large");
+    type = rb_str_new_frozen(type);
+    VALUE obj = TypedData_Wrap_Struct(klass, &native_type, NULL);
+    size_t length = RSTRING_LEN(bytes);
+    native_data *data = ruby_xcalloc(1, sizeof(native_data) + length + 1);
+    data->length = length;
+    data->type = type;
+    memcpy(data->bytes, RSTRING_PTR(bytes), length);
+    RTYPEDDATA_DATA(obj) = data;
+    return obj;
+}
+
+static VALUE native_tag(VALUE self, VALUE obj) {
+    if (!rb_typeddata_is_kind_of(obj, &native_type)) return Qnil;
+    return ((native_data *)RTYPEDDATA_DATA(obj))->type;
+}
+
+// Commit native slot changes through CRuby so its GC write barriers and
+// hash key semantics remain in force. No host pointers enter Ruby objects.
+static VALUE native_replace(VALUE self, VALUE target, VALUE slots) {
+    Check_Type(slots, T_ARRAY);
+    if (RB_TYPE_P(target, T_ARRAY)) return rb_ary_replace(target, slots);
+    Check_Type(target, T_HASH);
+    if (RARRAY_LEN(slots) % 2) rb_raise(rb_eArgError, "odd hash slots");
+    rb_hash_clear(target);
+    for (long i = 0; i < RARRAY_LEN(slots); i += 2)
+        rb_hash_aset(target, RARRAY_AREF(slots, i), RARRAY_AREF(slots, i+1));
+    return target;
+}
+
 static VALUE native_call(VALUE self, VALUE name, VALUE method, VALUE input, VALUE strings) {
     unsigned index = NUM2UINT(method);
     Check_Type(name, T_STRING);
@@ -32,6 +92,7 @@ static VALUE native_call(VALUE self, VALUE name, VALUE method, VALUE input, VALU
     VALUE result = rb_str_new(NULL, GRUBY_LIMIT);
     for (long i = 0; i < count; i++) {
         VALUE str = RARRAY_AREF(roots, i);
+        if (rb_typeddata_is_kind_of(str, &native_type)) continue;
         Check_Type(str, T_STRING);
         if (!OBJ_FROZEN(str)) rb_str_modify(str);
     }
@@ -43,6 +104,11 @@ static VALUE native_call(VALUE self, VALUE name, VALUE method, VALUE input, VALU
                             (uintptr_t)RSTRING_PTR(result), GRUBY_LIMIT, count};
     for (long i = 0; i < count; i++) {
         VALUE str = RARRAY_AREF(roots, i);
+        if (rb_typeddata_is_kind_of(str, &native_type)) {
+            native_data *data = RTYPEDDATA_DATA(str);
+            frame->strings[i] = (native_string){(uintptr_t)data->bytes, data->length, !!OBJ_FROZEN(str)};
+            continue;
+        }
         frame->strings[i] = (native_string){(uintptr_t)RSTRING_PTR(str),
                                             RSTRING_LEN(str), !!OBJ_FROZEN(str)};
     }
@@ -78,7 +144,14 @@ static int boot(int argc, char **argv) {
     Init_encdb();
     Init_transdb();
     register_stdlib();
-    rb_define_singleton_method(rb_define_module("GrubyExtension"), "__native_call", native_call, 4);
+    VALUE ext = rb_define_module("GrubyExtension");
+    native_base = rb_define_class_under(ext, "Data", rb_cObject);
+    rb_gc_register_address(&native_base);
+    rb_undef_alloc_func(native_base);
+    rb_define_singleton_method(ext, "__native_call", native_call, 4);
+    rb_define_singleton_method(ext, "__wrap", native_wrap, 3);
+    rb_define_singleton_method(ext, "__tag", native_tag, 1);
+    rb_define_singleton_method(ext, "__replace", native_replace, 2);
     scope = rb_const_get(rb_cObject, rb_intern("TOPLEVEL_BINDING"));
     rb_gc_register_address(&scope);
     return 1;

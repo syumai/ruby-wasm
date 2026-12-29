@@ -87,3 +87,63 @@ extensions.close();
   );
   session.close();
 }
+
+{
+  const guest = start();
+  assert.equal(
+    guest.eval(`
+      class SampleData < GrubyExtension::Data; end
+      begin
+        GrubyExtension.__wrap(String, "invalid", "")
+        raise "accepted unrelated class"
+      rescue TypeError
+      end
+      obj = GrubyExtension.__wrap(SampleData, "sample", "abc")
+      ary, hash = [], {}
+      GrubyExtension.__replace(ary, [obj])
+      GrubyExtension.__replace(hash, [:sample, ary])
+      GC.start
+      [GrubyExtension.__tag(hash[:sample][0]), ary.first.equal?(obj), obj.class]
+    `).value,
+    '["sample", true, SampleData]',
+  );
+  guest.close();
+}
+
+// One native handler sees two separate heaps and may only borrow the
+// payload until the current call returns.
+function counterSession() {
+  const wasi = new WASI({ version: "preview1", returnOnExit: true });
+  const imports = wasi.getImportObject();
+  const write = imports.wasi_snapshot_preview1.fd_write;
+  imports.wasi_snapshot_preview1.fd_write = (fd, vec, count, written) => {
+    if (fd !== 0x47525542) return write(fd, vec, count, written);
+    const mem = new DataView(vm.exports.memory.buffer);
+    const frame = mem.getUint32(vec, true);
+    const ptr = mem.getUint32(frame + 32, true);
+    assert.equal(mem.getUint32(frame + 36, true), 8);
+    const next = mem.getBigUint64(ptr, true) + 1n;
+    mem.setBigUint64(ptr, next, true);
+    mem.setBigUint64(mem.getUint32(frame + 20, true), next, true);
+    mem.setUint32(written, 8, true);
+    return 0;
+  };
+  const vm = new WebAssembly.Instance(module, imports);
+  wasi.initialize(vm);
+  const guest = createSession(vm);
+  assert.equal(guest.eval(`
+    class Counter < GrubyExtension::Data; end
+    @counter = GrubyExtension.__wrap(Counter, 'counter', [0].pack('Q<'))
+    nil
+  `).value, "nil");
+  return guest;
+}
+{
+  const one = counterSession(), two = counterSession();
+  const increment = "GC.start; GrubyExtension.__native_call('counter', 0, '', [@counter]).unpack1('Q<')";
+  assert.equal(one.eval(increment).value, "1");
+  assert.equal(two.eval(increment).value, "1");
+  two.close();
+  assert.equal(one.eval(increment).value, "2");
+  one.close();
+}

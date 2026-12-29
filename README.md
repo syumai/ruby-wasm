@@ -73,6 +73,13 @@ returns. CRuby roots the strings and detaches writable shared buffers before
 collecting offsets. Standard WASI hosts without this hook cannot run native
 SDK calls. Normal Ruby evaluation needs no extension support.
 
+The same hook lends native methods the payload of guest-owned TypedData.
+The guest GC marks the type tag and frees the allocation. Only structs
+without host pointers or Ruby references can be stored. Collection changes
+return through the frame and the guest applies them to the original Arrays
+and Hashes using CRuby APIs. Native code never installs host pointers in
+Ruby collection storage.
+
 The [Wasmify service](proto/ruby.proto) has methods w_0_2 (new), w_0_1
 (eval) and w_0_0 (close). The first byte of the eval result identifies
 inspected value (v), exception message (e), or decimal exit status (x).
