@@ -48,3 +48,42 @@ assert.equal(
   "6",
 );
 extensions.close();
+
+// Simulate the synchronous Go hook and access CRuby's string buffer directly.
+{
+  const wasi = new WASI({ version: "preview1", returnOnExit: true });
+  const imports = wasi.getImportObject();
+  const write = imports.wasi_snapshot_preview1.fd_write;
+  imports.wasi_snapshot_preview1.fd_write = (fd, vec, count, written) => {
+    if (fd !== 0x47525542) return write(fd, vec, count, written);
+    const mem = new DataView(vm.exports.memory.buffer);
+    const word = (offset) => mem.getUint32(offset, true);
+    assert.equal(count, 1);
+    const frame = word(vec);
+    assert.equal(word(vec + 4), 32 + 2 * 12);
+    assert.equal(word(frame + 8), 7);
+    assert.equal(word(frame + 28), 2);
+    assert.equal(word(frame + 36), 131072);
+    assert.equal(word(frame + 40), 0);
+    assert.equal(word(frame + 52), 1);
+    const ptr = word(frame + 32);
+    assert.equal(mem.getUint8(ptr), 97);
+    mem.setUint8(ptr, 98);
+    mem.setUint8(word(frame + 20), 116);
+    mem.setUint32(written, 1, true);
+    return 0;
+  };
+  const vm = new WebAssembly.Instance(module, imports);
+  wasi.initialize(vm);
+  const session = createSession(vm);
+  assert.equal(
+    session.eval(`
+      text = 'a' * 131072
+      shared = text.dup.freeze
+      result = GrubyExtension.__native_call('test', 7, '', [text, shared])
+      [text.getbyte(0), shared.getbyte(0), result.getbyte(0)]
+    `).value,
+    "[98, 97, 116]",
+  );
+  session.close();
+}

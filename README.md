@@ -66,6 +66,13 @@ use the translated interpreter distributed as
 [rubywasm2go](https://github.com/syumai/rubywasm2go), following
 [perlwasm2go](https://github.com/goccy/perlwasm2go).
 
+For [gruby native extensions](https://github.com/syumai/go-ruby/tree/main/ext),
+the reactor passes a single wasm32 frame through WASI `fd_write` on reserved
+descriptor `0x47525542`. The Go host borrows string buffers until the call
+returns. CRuby roots the strings and detaches writable shared buffers before
+collecting offsets. Standard WASI hosts without this hook cannot run native
+SDK calls. Normal Ruby evaluation needs no extension support.
+
 The [Wasmify service](proto/ruby.proto) has methods w_0_2 (new), w_0_1
 (eval) and w_0_0 (close). The first byte of the eval result identifies
 inspected value (v), exception message (e), or decimal exit status (x).
