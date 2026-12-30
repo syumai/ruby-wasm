@@ -5,7 +5,7 @@
  
  #ifndef WASM_SETJMP_STACK_BUFFER_SIZE
 -# define WASM_SETJMP_STACK_BUFFER_SIZE 8192
-+# define WASM_SETJMP_STACK_BUFFER_SIZE 65536
++# define WASM_SETJMP_STACK_BUFFER_SIZE 98304
  #endif
  
  struct __rb_wasm_asyncify_jmp_buf {

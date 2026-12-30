@@ -42,6 +42,11 @@ assert.equal(
   a.eval("h1 = {}; h2 = {}; 99.times { |i| h1 = {i=>h1}; h2 = {i=>h2} }; h1 == h2").value,
   "true",
 );
+// Ripper sexp_raw represents statement lists as deeply nested pairs.
+assert.equal(
+  a.eval("x1 = []; x2 = []; 200.times { x1 = [:pair, x1]; x2 = [:pair, x2] }; x1 == x2").value,
+  "true",
+);
 assert.equal(a.eval("exit 7").exit, 7);
 assert.equal(a.close(), 0);
 assert.throws(() => a.eval("1"));
