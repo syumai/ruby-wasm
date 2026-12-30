@@ -23,6 +23,9 @@ with zipfile.ZipFile("ruby-stdlib.zip", "w") as z:
     ]:
         for file in sorted((src / root).rglob("*.rb")):
             name = file.relative_to(src / root)
+            # mkmf installs the SHA2 wrapper under its digest target prefix.
+            if root == "ext/digest/sha2/lib":
+                name = Path("digest") / name
             if (
                 name.parts[0].split(".")[0]
                 in "rdoc irb prism reline mkmf ruby_vm".split()
