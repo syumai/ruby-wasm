@@ -2,6 +2,9 @@
 module WASI
   module Jobs
     @pending = []
+    class << self
+      attr_accessor :store
+    end
     Delivery = Struct.new(:body)
 
     def self.enqueue(at: Time.now.to_f, &job)
@@ -17,7 +20,7 @@ module WASI
     def self.size = @pending.size
 
     def self.tick(now = Time.now.to_f)
-      return if @pending.empty? || @pending.first.first > now
+      return @store&.tick(now) if @pending.empty? || @pending.first.first > now
       result = @pending.shift.last.call
       result.body if Delivery === result
     end

@@ -299,5 +299,12 @@ and set `config.active_job.queue_adapter = :wasi`. Enqueued jobs use
 Active Job serialization and run through `ActiveJob::Base.execute` when
 the host calls `WASI::Jobs.tick`. Delayed jobs and Rails `retry_on` share
 the same queue. A full queue raises `ActiveJob::EnqueueError` in the
-adapter. Each job runs on the calling interpreter. The queue offers no
-persistence, independent worker process or priority scheduling.
+adapter. Each job runs on the calling interpreter. By default jobs stay in
+memory. For persistence, mount a private writable directory at `/data`
+and set `GRUBY_DATA_DIR=/data` before requiring the adapter. With sqlite3
+available, the adapter stores serialized jobs in `/data/gruby-jobs.sqlite3`.
+Use one interpreter per directory. Successful execution removes the row.
+Interrupted work may run again. Unhandled StandardError failures stay in
+the table with a NULL due time and count toward the 1,024-row limit.
+Block callbacks remain in memory. The scheduler runs on the host's ticks
+without independent worker processes or priority scheduling.
