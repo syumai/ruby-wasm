@@ -119,7 +119,7 @@ script is adapted from sandbox-workers (MIT).
 ## Application extensions
 
 The reactor also statically links StringIO, StringScanner, Date,
-Digest (MD5, SHA-1, SHA-2 and BubbleBabble), DBM (SDBM backend),
+Digest (MD5, RIPEMD-160, SHA-1, SHA-2 and BubbleBabble), DBM (SDBM backend),
 Fcntl, io/nonblock, BigDecimal, Psych with libyaml, Ripper,
 Etc and zlib. Go's embedded filesystem supplies their Ruby
 loaders, Monitor, Pathname and additional Ruby libraries. The standalone Worker image

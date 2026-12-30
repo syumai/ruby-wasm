@@ -78,6 +78,7 @@ extensions = [
     "date_core",
     "digest",
     "digest/md5",
+    "digest/rmd160",
     "digest/sha1",
     "digest/sha2",
 ]

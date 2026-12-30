@@ -19,6 +19,8 @@ try {
     require "fcntl"
     require "io/nonblock"
     require "digest/bubblebabble"
+    require "digest/rmd160"
+    raise unless Digest::RMD160.hexdigest("abc") == "8eb208f7e05d987a9b044a8e98c6b087f15a0bfc"
     raise unless Digest.bubblebabble("") == "xexax" && IO.method_defined?(:nonblock?)
     path = "/tmp/demo"
     DBM.open(path, 0666, DBM::WRCREAT) { |d| d["key"] = "value" }
