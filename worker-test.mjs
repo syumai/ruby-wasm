@@ -43,6 +43,10 @@ const limits = await withLib.evaluate(
 );
 assert.equal(limits.value, "true", JSON.stringify(limits));
 assert.equal(size.value, "true", JSON.stringify(size));
+const coverage = await withLib.evaluate(
+  'require "coverage"; Coverage.start; Coverage.suspend; Coverage.resume; Coverage.result.is_a?(Hash)',
+);
+assert.equal(coverage.value, "true", JSON.stringify(coverage));
 withLib.close();
 
 const native = instantiate(module, readFileSync("ruby-stdlib.zip"));

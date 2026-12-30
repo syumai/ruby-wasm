@@ -1,7 +1,8 @@
 set -eu
 sdk=$PWD/.wasmify/wasi-sdk
-"$sdk/bin/clang++" -O2 -I. -mexec-model=reactor -fno-exceptions -Wl,-z,stack-size=16777216 -Wl,--max-memory=268435456 bridge/api_bridge.cc binding.cc .wasmify/reactor.o .wasmify/stdlib.o "$@" .wasmify/ext/*.o @.wasmify/gem-libs ruby-src/libruby-static.a -ldl -lcrypt -lwasi-emulated-mman -lwasi-emulated-signal -lwasi-emulated-getpid -lwasi-emulated-process-clocks -lc-printscan-long-double -o .wasmify/raw.wasm
+# Clang may run a second, implicit wasm-opt when Binaryen is on PATH.
+# Asyncify must see the linked module before any such optimization.
+"$sdk/bin/clang++" --no-wasm-opt -O2 -I. -mexec-model=reactor -fno-exceptions -Wl,-z,stack-size=16777216 -Wl,--max-memory=268435456 bridge/api_bridge.cc binding.cc .wasmify/reactor.o .wasmify/stdlib.o "$@" .wasmify/ext/*.o @.wasmify/gem-libs ruby-src/libruby-static.a -ldl -lcrypt -lwasi-emulated-mman -lwasi-emulated-signal -lwasi-emulated-getpid -lwasi-emulated-process-clocks -lc-printscan-long-double -o .wasmify/raw.wasm
 .wasmify/binaryen-version_130/bin/wasm-opt .wasmify/raw.wasm --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext --enable-mutable-globals --enable-reference-types --asyncify -g -O2 -o .wasmify/optimized.wasm
-# Keep function names through Asyncify. Stripping the linker output first
-# can break rewind on nested Array comparisons in this CRuby build.
+# Keep symbol names available to Asyncify until the final strip.
 "$sdk/bin/llvm-strip" --strip-all .wasmify/optimized.wasm -o ruby.wasm

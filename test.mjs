@@ -38,6 +38,10 @@ assert.equal(
   a.eval('"漢字".encode("Big5").encode("UTF-8") == "漢字"').value,
   "true",
 );
+assert.equal(
+  a.eval("h1 = {}; h2 = {}; 99.times { |i| h1 = {i=>h1}; h2 = {i=>h2} }; h1 == h2").value,
+  "true",
+);
 assert.equal(a.eval("exit 7").exit, 7);
 assert.equal(a.close(), 0);
 assert.throws(() => a.eval("1"));

@@ -64,6 +64,7 @@ extensions = [
     "zlib",
     "ripper",
     "objspace",
+    "coverage",
     "rbconfig/sizeof",
     "etc",
     "psych",
