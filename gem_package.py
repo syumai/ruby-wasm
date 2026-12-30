@@ -210,6 +210,7 @@ def cache_key(roots, rows):
         "binding.cc",
         "binding.h",
         ".wasmify/reactor.o",
+        ".wasmify/wasi_dup.o",
         ".wasmify/protoc-gen-wasmify-go",
     ]:
         add(sdk / path, path)

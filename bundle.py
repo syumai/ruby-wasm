@@ -251,6 +251,7 @@ def prepare(rows, dest):
         if not obj.name.startswith(skip):
             shutil.copyfile(obj, work / "ext" / obj.name)
     shutil.copyfile(sdk / ".wasmify/reactor.o", work / "reactor.o")
+    shutil.copyfile(sdk / ".wasmify/wasi_dup.o", work / "wasi_dup.o")
     (out / "extensions.lock").write_text("".join(rows))
     (out / "lock-profile").touch()
     return out

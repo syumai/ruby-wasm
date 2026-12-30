@@ -66,6 +66,13 @@ use the translated interpreter distributed as
 [rubywasm2go](https://github.com/syumai/rubywasm2go), following
 [perlwasm2go](https://github.com/goccy/perlwasm2go).
 
+CRuby's `IO#dup` and `IO#reopen` use [descriptor duplication](wasi_dup.c)
+on hosts that provide a virtual `/dev/fd` with shared file offsets. The
+Go runtime supplies this directory inside the VM. The reactor copies the
+descriptor with its original access mode and uses WASI `fd_renumber` to
+replace a target descriptor. Hosts without virtual descriptors can still
+run the reactor but may return `ENOTSUP` for duplication.
+
 For [gruby native extensions](https://github.com/syumai/go-ruby/tree/main/ext),
 the reactor passes a single wasm32 frame through WASI `fd_write` on reserved
 descriptor `0x47525542`. The Go host borrows string buffers until the call

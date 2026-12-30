@@ -5,6 +5,7 @@ compile() {
     "$sdk/bin/clang" -O2 -Iruby-src/include -Iruby-src/.ext/include/wasm32-wasi -Iruby-src -D_WASI_EMULATED_SIGNAL -D_WASI_EMULATED_MMAN -D_WASI_EMULATED_GETPID -D_WASI_EMULATED_PROCESS_CLOCKS -c "$@"
 }
 compile reactor.c -o .wasmify/reactor.o
+compile wasi_dup.c -o .wasmify/wasi_dup.o
 compile .wasmify/stdlib.c -o .wasmify/stdlib.o
 compile -DHAVE_RUBY_XFREE_SIZED -DJSON_GENERATOR ruby-src/ext/json/generator/generator.c -o .wasmify/generator.o
 compile -DHAVE_RUBY_XFREE_SIZED -DHAVE_RB_STR_TO_INTERNED_STR -DHAVE_RB_ENC_INTERNED_STR -DHAVE_RB_HASH_NEW_CAPA -DHAVE_RB_HASH_BULK_INSERT -DHAVE_RB_CATEGORY_WARN -DHAVE_STRNLEN ruby-src/ext/json/parser/parser.c -o .wasmify/parser.o
