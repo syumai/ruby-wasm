@@ -73,6 +73,12 @@ descriptor with its original access mode and uses WASI `fd_renumber` to
 replace a target descriptor. Hosts without virtual descriptors can still
 run the reactor but may return `ENOTSUP` for duplication.
 
+The guest process adapter can publish a completed virtual child with
+`GrubyExtension.__child_status(pid, exit_code)`. CRuby sets the current
+thread's `$?` and returns the same `Process::Status`. The PID must be
+positive and the exit code must be between 0 and 255. This operation
+has no access to host processes.
+
 For [gruby native extensions](https://github.com/syumai/go-ruby/tree/main/ext),
 the reactor passes a single wasm32 frame through WASI `fd_write` on reserved
 descriptor `0x47525542`. The Go host borrows string buffers until the call

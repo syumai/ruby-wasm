@@ -234,3 +234,14 @@ assert.equal(timers.eval("WASI::Jobs.size").value, "0");
 assert.equal(start().eval("defined?(WASI::Jobs)").value, "nil");
 assert.match(timers.eval("1025.times { WASI::Jobs.enqueue {} }").error, /queue full/);
 timers.close();
+
+const child = start();
+assert.equal(child.eval("defined?($?) && $?").value, "nil");
+assert.equal(child.eval(`
+  s = GrubyExtension.__child_status(123, 17)
+  [s.class, $?.equal?(s), s.pid, s.exitstatus, s.success?, s.to_i]
+`).value, "[Process::Status, true, 123, 17, false, 4352]");
+assert.match(child.eval("GrubyExtension.__child_status(42, 256)").error, /invalid child status/);
+assert.equal(child.eval("$?.exitstatus").value, "17");
+assert.equal(child.eval("GrubyExtension.__child_status(124, 0).success?").value, "true");
+child.close();

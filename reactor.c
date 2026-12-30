@@ -134,6 +134,16 @@ static const char *code, *file;
 static char *response;
 static size_t length;
 
+// Publish completion of a virtual child to CRuby's thread-local $?.
+// No host process is created or inspected by this interface.
+static VALUE child_status(VALUE self, VALUE pid, VALUE code) {
+    int child = NUM2INT(pid), exit_code = NUM2INT(code);
+    if (child <= 0 || exit_code < 0 || exit_code > 255)
+        rb_raise(rb_eArgError, "invalid child status");
+    rb_last_status_set(exit_code << 8, child);
+    return rb_last_status_get();
+}
+
 static int boot(int argc, char **argv) {
     RUBY_INIT_STACK;
     ruby_sysinit(&argc, &argv);
@@ -147,6 +157,7 @@ static int boot(int argc, char **argv) {
     register_stdlib();
     VALUE ext = rb_define_module("GrubyExtension");
     register_record(ext);
+    rb_define_singleton_method(ext, "__child_status", child_status, 2);
     native_base = rb_define_class_under(ext, "Data", rb_cObject);
     rb_gc_register_address(&native_base);
     rb_undef_alloc_func(native_base);
