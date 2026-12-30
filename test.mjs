@@ -147,3 +147,17 @@ function counterSession() {
   assert.equal(one.eval(increment).value, "2");
   one.close();
 }
+
+// The WASI reactor has no background thread. The host advances one job per call.
+const timers = start();
+assert.equal(timers.eval(readFileSync("wasi_jobs.rb", "utf8")).error, undefined);
+assert.equal(timers.eval(`
+  [3,1,1].each_with_index do |at,i|
+    WASI::Jobs.enqueue(at: at) { WASI::Jobs::Delivery.new(i.to_s) }
+  end
+  [0,1,2,2,3].map { |now| WASI::Jobs.tick(now) }
+`).value, '[nil, "1", "2", nil, "0"]');
+assert.equal(timers.eval("WASI::Jobs.size").value, "0");
+assert.equal(start().eval("defined?(WASI::Jobs)").value, "nil");
+assert.match(timers.eval("1025.times { WASI::Jobs.enqueue {} }").error, /queue full/);
+timers.close();

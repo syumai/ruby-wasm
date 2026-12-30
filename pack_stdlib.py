@@ -57,3 +57,4 @@ end
             spec,
             zipfile.ZIP_DEFLATED,
         )
+    z.writestr(zipfile.ZipInfo("wasi/jobs.rb"), Path("wasi_jobs.rb").read_bytes(), zipfile.ZIP_DEFLATED)

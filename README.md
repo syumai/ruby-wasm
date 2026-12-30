@@ -280,3 +280,14 @@ python3 notices.py /tmp/ruby-app/current --strict > THIRD-PARTY-NOTICES.txt
 
 Review any `REVIEW.txt` entries and resolve missing notices before release.
 This is a summary, not legal advice. The license texts govern.
+
+## Cooperative jobs
+
+Hosts mounting the standard library archive can use `require "wasi/jobs"`.
+`WASI::Jobs.enqueue(at: unix_seconds) { ... }` schedules a block in the
+current interpreter. The default is immediate. Have the host evaluate
+`WASI::Jobs.tick` periodically to run one due callback in timestamp order.
+Equal timestamps preserve insertion order. The queue holds 1,024 blocks
+and disappears when the interpreter closes. Exceptions propagate to the
+host and remove that job. A callback may return `WASI::Jobs::Delivery.new(body)`
+to pass bytes to the host. The scheduler itself performs no network I/O.
