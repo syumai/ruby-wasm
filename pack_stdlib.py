@@ -32,6 +32,14 @@ with zipfile.ZipFile("ruby-stdlib.zip", "w") as z:
                 zipfile.ZipInfo(str(name)), file.read_bytes(), zipfile.ZIP_DEFLATED
             )
 
+    # Bundler resolves its own executable and gemspec relative to the
+    # library directory when running from a CRuby source distribution.
+    for file, name in [
+        ("libexec/bundle", "gem-data/libexec/bundle"),
+        ("lib/bundler/bundler.gemspec", "bundler/bundler.gemspec"),
+    ]:
+        z.writestr(zipfile.ZipInfo(name), (src / file).read_bytes(), zipfile.ZIP_DEFLATED)
+
     if any(line.startswith("bcrypt ") for line in Path("extensions.lock").read_text().splitlines()):
         z.writestr(zipfile.ZipInfo("openssl.rb"), Path("openssl_random.rb").read_bytes(), zipfile.ZIP_DEFLATED)
 
