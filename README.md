@@ -57,7 +57,7 @@ tests the example locally.
 
 ## WASI and Go
 
-`ruby.wasm` has a 256 MiB memory ceiling and no fuel import. Supply a WASI
+`ruby.wasm` has a 1 GiB memory ceiling and no fuel import. Supply a WASI
 host, initialize the instance, then call `createSession(instance)` from
 [ruby.mjs](ruby.mjs). Use `eval(code, filename)` and `close()`. The WASI host
 receives stdout and stderr. Close runs Ruby cleanup. Use a separate host
