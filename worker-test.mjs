@@ -37,6 +37,7 @@ const parsed = await withLib.evaluate(
 assert.equal(parsed.value, "42", JSON.stringify(parsed));
 const size = await withLib.evaluate(
   'require "objspace"; ObjectSpace.memsize_of("x" * 1024) >= 1024',
+  'require "rbconfig/sizeof"; RbConfig::SIZEOF.fetch("long") == 4 && RbConfig::LIMITS.fetch("INT_MAX") == 2147483647',
 );
 assert.equal(size.value, "true", JSON.stringify(size));
 withLib.close();
