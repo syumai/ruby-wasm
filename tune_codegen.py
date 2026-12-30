@@ -1,5 +1,6 @@
 """Tune Go compilation while preserving wasm2go's native data.bin embedding."""
 from pathlib import Path
+import re
 
 root = Path("build/internal/internal/wasm2go")
 main = root / "wasm2go.go"
@@ -45,9 +46,19 @@ main.write_text(source.replace(dependency(count - 1), tails))
 
 # Go 1.27.5 arm64 incorrectly fuses adjacent loads at a large constant
 # offset into LDPSW without a literal pool. Keep the offset dynamic.
+# Match the load pair independently of the generated local variable names.
+pair = re.compile(
+    r'(?P<first>\w+) = m\.G2\n'
+    r'\t+\w+ = \*\(\*int32\)\(unsafe\.Add\(a, uint32\((?P=first)\)\)\)\n'
+    r'\t+(?P<second>\w+) = m\.G2\n'
+    r'\t+\w+ = \*\(\*int32\)\(unsafe\.Add\(a, uint32\((?P=second)\)\+4\)\)'
+)
 for chunk in root.glob('p*/p*_pure.go'):
     src = chunk.read_text()
-    pattern = 'oU = m.G2\n\toV = *(*int32)(unsafe.Add(a, uint32(oU)))\n\toW = m.G2\n\toX = *(*int32)(unsafe.Add(a, uint32(oW)+4))'
-    if pattern in src:
-        src = src.replace(pattern, pattern.replace('oU = m.G2', 'oU = dynamicOffset(m.G2)'))
+    if ' = m.G2\n' not in src:
+        continue
+    src, changed = pair.subn(
+        lambda m: m[0].replace(' = m.G2', ' = dynamicOffset(m.G2)', 1), src
+    )
+    if changed:
         chunk.write_text(src + '\n//go:noinline\nfunc dynamicOffset(i int32) int32 { return i }\n')
