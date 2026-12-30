@@ -80,6 +80,12 @@ return through the frame and the guest applies them to the original Arrays
 and Hashes using CRuby APIs. Native code never installs host pointers in
 Ruby collection storage.
 
+`GrubyExtension::Record` holds extension metadata entirely inside the VM.
+Its fixed-length fields contain ordinary Ruby references. CRuby traces
+them during GC, checks their shareability and reports the allocation size
+through ObjectSpace. The native bridge never lends these records to the
+host. The field storage is initialized once and limited to 64 KiB.
+
 The [Wasmify service](proto/ruby.proto) has methods w_0_2 (new), w_0_1
 (eval) and w_0_0 (close). The first byte of the eval result identifies
 inspected value (v), exception message (e), or decimal exit status (x).

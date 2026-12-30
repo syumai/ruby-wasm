@@ -150,6 +150,39 @@ extensions.close();
   guest.close();
 }
 
+{
+  const guest = start();
+  assert.equal(
+    guest.eval(`
+      class Signature < GrubyExtension::Record
+        def initialize(values) = __record_init(values)
+        def [](index) = __record_field(index)
+      end
+      sig = Signature.new(["guest", 42])
+      copy = sig.dup
+      GC.start
+      raise unless sig[0].equal?(copy[0])
+      begin
+        sig.send(:__record_init, [])
+        raise "accepted reinitialization"
+      rescue RuntimeError => error
+        raise unless error.message == "record already initialized"
+      end
+      [-1, 2].each do |index|
+        begin
+          copy[index]
+          raise "invalid field"
+        rescue IndexError
+        end
+      end
+      Ractor.make_shareable(sig)
+      [sig[0], copy[1], sig[0].frozen?, Ractor.shareable?(sig)]
+    `).value,
+    '["guest", 42, true, true]',
+  );
+  guest.close();
+}
+
 // One native handler sees two separate heaps and may only borrow the
 // payload until the current call returns.
 function counterSession() {

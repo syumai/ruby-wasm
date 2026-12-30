@@ -8,6 +8,7 @@
 // Only CRuby computes buffer addresses. No address is accepted from Ruby code.
 #define GRUBY_NATIVE_FD 0x47525542
 #define GRUBY_LIMIT 65536
+#include "record.h"
 typedef struct {
     uint32_t offset, length, frozen;
 } native_string;
@@ -145,6 +146,7 @@ static int boot(int argc, char **argv) {
     Init_transdb();
     register_stdlib();
     VALUE ext = rb_define_module("GrubyExtension");
+    register_record(ext);
     native_base = rb_define_class_under(ext, "Data", rb_cObject);
     rb_gc_register_address(&native_base);
     rb_undef_alloc_func(native_base);
