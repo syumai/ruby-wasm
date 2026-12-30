@@ -50,13 +50,21 @@ with zipfile.ZipFile("ruby-stdlib.zip", "w") as z:
     config = config.replace(str(src.resolve()), "/ruby-src")
     config = config.replace(str(src.resolve().parent), "/build")
     z.writestr(zipfile.ZipInfo("wasm32-wasi/rbconfig.rb"), config, zipfile.ZIP_DEFLATED)
+    # Static C-only extensions have no Ruby loader in lib/.
+    specs = [
+        ("dbm", "1.1.0", ["lib/dbm.so"]),
+        ("fcntl", "1.3.0", ["lib/fcntl.so"]),
+        ("io-nonblock", "0.3.2", ["lib/io/nonblock.so"]),
+    ]
     for entry in Path("extensions.lock").read_text().splitlines():
         name, version, _, _, feature = entry.split()
+        specs.append((name, version, [f"lib/{name}.rb", f"lib/{feature}.so"]))
+    for name, version, files in specs:
         spec = f"""Gem::Specification.new do |s|
   s.name = '{name}'
   s.version = '{version}'
   s.summary = '{name} statically linked for wasm32-wasi'
-  s.files = ['lib/{name}.rb','lib/{feature}.so']
+  s.files = {files!r}
   s.require_paths = ['lib']
 end
 """

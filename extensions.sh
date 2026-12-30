@@ -36,3 +36,27 @@ for file in adler32 crc32 deflate infback inffast inflate inftrees trees zutil c
     compile -DHAVE_UNISTD_H -I.wasmify/zlib ".wasmify/zlib/$file.c" -o ".wasmify/ext/z_$file.o"
 done
 compile -I.wasmify/zlib -DOS_CODE=OS_UNIX -DHAVE_CRC32_COMBINE -DHAVE_ADLER32_COMBINE -DHAVE_TYPE_Z_CRC_T -DHAVE_ZLIB_SIZE_T_FUNCS ruby-src/ext/zlib/zlib.c -o .wasmify/ext/zlib.o
+
+# Use the upstream ndbm binding with the public domain SDBM backend.
+extract_dbm_sources() {
+    local gem="$1" digest="$2" dest=".wasmify/$1"
+    shift 2
+    if [ ! -f "$dest.gem" ]; then
+        curl -fsSL --retry 3 "https://rubygems.org/gems/$gem.gem" -o "$dest.gem.tmp"
+        mv "$dest.gem.tmp" "$dest.gem"
+    fi
+    echo "$digest  $dest.gem" | shasum -a 256 -c -
+    mkdir -p "$dest"
+    tar xOf "$dest.gem" data.tar.gz | tar xzf - -C "$dest" "$@"
+}
+extract_dbm_sources dbm-1.1.0 3bbc86d4bd84f464de4c9bcf2c3b897001239c2368e980fe0b797c175ee107fc ext/dbm/dbm.c
+extract_dbm_sources sdbm-1.0.0 e79f74343ed20d3a474b7957113544ee408b17dd2f6c664a9d5f89bd297e5060 ext/sdbm/_sdbm.c ext/sdbm/sdbm.h
+src=.wasmify/sdbm-1.0.0/ext/sdbm
+compile -include wasi_sdbm.h "$src/_sdbm.c" -o .wasmify/ext/_sdbm.o
+flags=()
+for fn in close fetch delete store firstkey nextkey clearerr error dirfno pagfno; do
+    flags+=("-Ddbm_$fn=sdbm_$fn")
+done
+compile "-I$src" -include wasi_dbm.h -Ddbm_open=ndbm_open_wasi '-DDBM_HDR="sdbm.h"' \
+    -DSIZEOF_DATUM_DSIZE=4 "-DDBM_SIZEOF_DBM=sizeof(DBM)" -DTYPEOF_DATUM_DSIZE=int \
+    "${flags[@]}" .wasmify/dbm-1.1.0/ext/dbm/dbm.c -o .wasmify/ext/dbm.o

@@ -119,7 +119,8 @@ script is adapted from sandbox-workers (MIT).
 ## Application extensions
 
 The reactor also statically links StringIO, StringScanner, Date,
-Digest (MD5, SHA-1 and SHA-2), BigDecimal, Psych with libyaml, Ripper,
+Digest (MD5, SHA-1, SHA-2 and BubbleBabble), DBM (SDBM backend),
+Fcntl, io/nonblock, BigDecimal, Psych with libyaml, Ripper,
 Etc and zlib. Go's embedded filesystem supplies their Ruby
 loaders, Monitor, Pathname and additional Ruby libraries. The standalone Worker image
 contains only the Ruby sources listed in stdlib.py. The build also generates

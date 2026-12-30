@@ -1,13 +1,33 @@
 import { WASI } from "node:wasi";
-import { readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import assert from "node:assert/strict";
 import { createSession } from "./ruby.mjs";
 const module = new WebAssembly.Module(readFileSync("ruby.wasm"));
-function start() {
-  const wasi = new WASI({ version: "preview1", returnOnExit: true });
+function start(preopens = {}) {
+  const wasi = new WASI({ preopens, version: "preview1", returnOnExit: true });
   const instance = new WebAssembly.Instance(module, wasi.getImportObject());
   wasi.initialize(instance);
   return createSession(instance);
+}
+const dir = mkdtempSync(join(tmpdir(), "ruby-wasm-"));
+try {
+  const db = start({ "/tmp": dir });
+  const result = db.eval(`
+    require "dbm"
+    require "fcntl"
+    require "io/nonblock"
+    require "digest/bubblebabble"
+    raise unless Digest.bubblebabble("") == "xexax" && IO.method_defined?(:nonblock?)
+    path = "/tmp/demo"
+    DBM.open(path, 0666, DBM::WRCREAT) { |d| d["key"] = "value" }
+    GC.start
+    DBM.open(path, nil, DBM::READER) { |d| [d["key"], d.keys, d.size, Fcntl::O_ACCMODE.class] }
+  `);
+  assert.equal(result.value, '["value", ["key"], 1, Integer]', result.error);
+} finally {
+  rmSync(dir, { recursive: true, force: true });
 }
 const a = start(),
   b = start();
