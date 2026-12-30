@@ -29,6 +29,15 @@ assert.equal(
   "41",
 );
 assert.equal(a.eval("f.resume").value, "42");
+// Deep container comparisons save a separate Asyncify context at each level.
+assert.equal(
+  a.eval("x1 = []; x2 = []; 100.times { x1 = [x1]; x2 = [x2] }; x1 == x2").value,
+  "true",
+);
+assert.equal(
+  a.eval('"漢字".encode("Big5").encode("UTF-8") == "漢字"').value,
+  "true",
+);
 assert.equal(a.eval("exit 7").exit, 7);
 assert.equal(a.close(), 0);
 assert.throws(() => a.eval("1"));

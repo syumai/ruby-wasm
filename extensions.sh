@@ -3,7 +3,7 @@ mkdir -p .wasmify/decimal .wasmify/yaml
 tar xf ruby-src/gems/bigdecimal-4.1.4.gem -C .wasmify/decimal data.tar.gz
 tar xzf .wasmify/decimal/data.tar.gz -C .wasmify/decimal
 for file in bigdecimal missing; do
-    compile -DHAVE_LABS -DHAVE_LLABS -DHAVE_ISFINITE -DHAVE_RB_RATIONAL_NUM -DHAVE_RB_RATIONAL_DEN -DHAVE_RB_COMPLEX_REAL -DHAVE_RB_COMPLEX_IMAG -DHAVE_RB_OPTS_EXCEPTION_P -DHAVE_RB_CATEGORY_WARN -DHAVE_CONST_RB_WARN_CATEGORY_DEPRECATED -DHAVE_RUBY_ATOMIC_H -DHAVE_RUBY_INTERNAL_HAS_BUILTIN_H -DHAVE_RUBY_INTERNAL_STATIC_ASSERT_H ".wasmify/decimal/ext/bigdecimal/$file.c" -o ".wasmify/ext/decimal_$file.o"
+    compile -DBIGDECIMAL_USE_VP_TEST_METHODS -DHAVE_LABS -DHAVE_LLABS -DHAVE_ISFINITE -DHAVE_RB_RATIONAL_NUM -DHAVE_RB_RATIONAL_DEN -DHAVE_RB_COMPLEX_REAL -DHAVE_RB_COMPLEX_IMAG -DHAVE_RB_OPTS_EXCEPTION_P -DHAVE_RB_CATEGORY_WARN -DHAVE_CONST_RB_WARN_CATEGORY_DEPRECATED -DHAVE_RUBY_ATOMIC_H -DHAVE_RUBY_INTERNAL_HAS_BUILTIN_H -DHAVE_RUBY_INTERNAL_STATIC_ASSERT_H ".wasmify/decimal/ext/bigdecimal/$file.c" -o ".wasmify/ext/decimal_$file.o"
 done
 if [ ! -f .wasmify/yaml.tar.gz ]; then
     curl -fLsS --retry 3 https://pyyaml.org/download/libyaml/yaml-0.2.5.tar.gz -o .wasmify/yaml.tar.gz
@@ -20,10 +20,10 @@ done
 for file in ripper ripper_init eventids1 eventids2; do
     compile -DRIPPER -Iruby-src/ext/ripper "ruby-src/ext/ripper/$file.c" -o ".wasmify/ext/$file.o"
 done
-for enc in encdb utf_16be utf_16le utf_32be utf_32le iso_8859_1 windows_1252 euc_jp windows_31j shift_jis; do
+for enc in encdb utf_16be utf_16le utf_32be utf_32le iso_8859_1 windows_1252 euc_jp windows_31j shift_jis big5 cesu_8 cp949 emacs_mule euc_kr euc_tw gb18030 gb2312 gbk iso_8859_2 iso_8859_3 iso_8859_4 iso_8859_5 iso_8859_6 iso_8859_7 iso_8859_8 iso_8859_9 iso_8859_10 iso_8859_11 iso_8859_13 iso_8859_14 iso_8859_15 iso_8859_16 koi8_r koi8_u windows_1250 windows_1251 windows_1253 windows_1254 windows_1257; do
     compile -DONIG_ENC_REGISTER=rb_enc_register "ruby-src/enc/$enc.c" -o ".wasmify/ext/$enc.o"
 done
-for trans in transdb utf_16_32 single_byte japanese japanese_euc japanese_sjis iso2022; do
+for trans in transdb utf_16_32 single_byte japanese japanese_euc japanese_sjis iso2022 big5 cesu_8 chinese gb18030 gbk korean; do
     compile -DEXTSTATIC=1 "ruby-src/enc/trans/$trans.c" -o ".wasmify/ext/trans_$trans.o"
 done
 if [ ! -f .wasmify/zlib.tar.gz ]; then
