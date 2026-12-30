@@ -95,3 +95,17 @@ class LockedExtensions(unittest.TestCase):
         ]:
             with self.assertRaises(ValueError):
                 extension_rows(bad + lock())
+
+
+class CooperativeJobs(unittest.TestCase):
+    def test_archive_contains_current_adapters(self):
+        from pathlib import Path
+        from zipfile import ZipFile
+
+        root = Path(__file__).parent
+        with ZipFile(root / "ruby-stdlib.zip") as archive:
+            for name in ("jobs", "active_job"):
+                self.assertEqual(
+                    archive.read(f"wasi/{name}.rb"),
+                    (root / f"wasi_{name}.rb").read_bytes(),
+                )

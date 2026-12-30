@@ -58,3 +58,4 @@ end
             zipfile.ZIP_DEFLATED,
         )
     z.writestr(zipfile.ZipInfo("wasi/jobs.rb"), Path("wasi_jobs.rb").read_bytes(), zipfile.ZIP_DEFLATED)
+    z.writestr(zipfile.ZipInfo("wasi/active_job.rb"), Path("wasi_active_job.rb").read_bytes(), zipfile.ZIP_DEFLATED)

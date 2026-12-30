@@ -291,3 +291,13 @@ Equal timestamps preserve insertion order. The queue holds 1,024 blocks
 and disappears when the interpreter closes. Exceptions propagate to the
 host and remove that job. A callback may return `WASI::Jobs::Delivery.new(body)`
 to pass bytes to the host. The scheduler itself performs no network I/O.
+
+### Active Job
+
+With Active Job 8.1 available on the load path, require `wasi/active_job`
+and set `config.active_job.queue_adapter = :wasi`. Enqueued jobs use
+Active Job serialization and run through `ActiveJob::Base.execute` when
+the host calls `WASI::Jobs.tick`. Delayed jobs and Rails `retry_on` share
+the same queue. A full queue raises `ActiveJob::EnqueueError` in the
+adapter. Each job runs on the calling interpreter. The queue offers no
+persistence, independent worker process or priority scheduling.
