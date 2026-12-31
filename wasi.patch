@@ -133,3 +133,17 @@
      if (!GC_ENABLE_LAZY_SWEEP || objspace->flags.dont_incremental) {
          objspace->flags.immediate_sweep = TRUE;
      }
+--- a/ext/zlib/zlib.c
++++ b/ext/zlib/zlib.c
+@@ -757,0 +758,8 @@
++}
++
++/* WebAssembly checks the exact callback signature at call_indirect. */
++static VALUE
++zstream_expand_buffer_body(VALUE arg)
++{
++    zstream_expand_buffer((struct zstream *)arg);
++    return Qnil;
+@@ -765 +773 @@
+-    rb_protect((VALUE (*)(VALUE))zstream_expand_buffer, (VALUE)z, &state);
++    rb_protect(zstream_expand_buffer_body, (VALUE)z, &state);

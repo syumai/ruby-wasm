@@ -161,6 +161,12 @@ assert.equal(
   "42",
 );
 assert.equal(
+  extensions.eval(
+    'n = 0; Zlib::Inflate.new.inflate(Zlib.deflate("a" * 70000)) { |chunk| n += chunk.bytesize }; n',
+  ).value,
+  "70000",
+);
+assert.equal(
   extensions.eval('"日本語".encode("UTF-16LE").bytesize').value,
   "6",
 );
