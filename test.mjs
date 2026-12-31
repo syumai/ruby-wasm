@@ -311,3 +311,53 @@ child.close();
   `);
   assert.deepEqual(guest, { ok: true, value: "1" });
 }
+
+// The scalar bridge emits the identity protocol without temporary Ruby
+// objects when the reply is nil or the first argument.
+{
+  const wasi = new WASI({ version: "preview1", returnOnExit: true });
+  const imports = wasi.getImportObject();
+  const write = imports.wasi_snapshot_preview1.fd_write;
+  imports.wasi_snapshot_preview1.fd_write = (fd, vec, count, written) => {
+    if (fd !== 0x47525542) return write(fd, vec, count, written);
+    const memory = new DataView(vm.exports.memory.buffer);
+    const word = (offset) => memory.getUint32(offset, true);
+    const frame = word(vec), input = word(frame + 12), out = word(frame + 20);
+    const bind = word(frame + 8) === 1;
+    assert.equal(word(vec + 4), bind ? 44 : 32);
+    assert.equal(word(frame + 28), bind ? 1 : 0);
+    assert.equal(word(frame + 16), bind ? 27 : 7);
+    assert.equal(memory.getUint8(input), 105);
+    assert.equal(word(input + 1), 1);
+    assert.equal(memory.getUint8(input + 5), 49);
+    if (bind) {
+      assert.equal(memory.getUint8(input + 7), 114);
+      assert.equal(word(input + 12), 0);
+      assert.equal(memory.getUint8(input + 17), 84);
+      assert.equal(word(input + 22), 0);
+      assert.equal(word(frame + 36), 5);
+      assert.equal(memory.getUint8(word(frame + 32)), 104);
+      memory.setUint8(out, 114);
+      memory.setUint32(out + 1, 0, true);
+      memory.setUint32(written, 5, true);
+    } else {
+      memory.setUint8(out, 110);
+      memory.setUint32(written, 1, true);
+    }
+    return 0;
+  };
+  const vm = new WebAssembly.Instance(module, imports);
+  wasi.initialize(vm);
+  const session = createSession(vm);
+  assert.deepEqual(session.eval(`
+    def bind(a,b,c)
+      return GrubyExtension.__native_scalar("probe".freeze,1,a,b,c) if GrubyExtension.respond_to?(:__native_scalar)
+    end
+    text = "hello".encode("ISO-8859-1")
+    2.times.map do
+      before = GC.stat(:total_allocated_objects)
+      raise unless bind(1,1,text) == 1 && GrubyExtension.__native_scalar("probe".freeze,0,1).nil?
+      GC.stat(:total_allocated_objects) - before
+    end.last
+  `), { ok: true, value: "0" });
+}

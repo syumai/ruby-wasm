@@ -78,6 +78,92 @@ static VALUE native_replace(VALUE self, VALUE target, VALUE slots) {
     return target;
 }
 
+// Fixed scalar signatures on the identity protocol. The same records and
+// string descriptors as native_call, without allocating Ruby containers
+// for a handle, or a handle plus an integer index and UTF-8 text.
+static VALUE scalar_buffer = Qnil;
+
+static unsigned scalar_int(char *out, VALUE value) {
+    out[0] = 'i';
+    uint32_t n = snprintf(out + 5, 16, "%ld", FIX2LONG(value));
+    memcpy(out + 1, &n, sizeof(n));
+    return n + 6;
+}
+
+static VALUE native_scalar(int argc, VALUE *argv, VALUE self) {
+    if (argc != 3 && argc != 5)
+        rb_raise(rb_eArgError, "expected one or three extension arguments");
+    VALUE name = argv[0], method = argv[1];
+    Check_Type(name, T_STRING);
+    unsigned index = NUM2UINT(method);
+    VALUE *args = argv + 2;
+    int count = argc - 2;
+    bool text = count == 3;
+    if (!FIXNUM_P(args[0]) ||
+        (text && (!FIXNUM_P(args[1]) || !RB_TYPE_P(args[2], T_STRING) ||
+                  rb_enc_get_index(args[2]) == rb_ascii8bit_encindex() ||
+                  (rb_enc_get_index(args[2]) != rb_utf8_encindex() &&
+                   !rb_enc_str_asciionly_p(args[2]))))) {
+        return rb_funcall(self, rb_intern("identity"), 3, name, method,
+                          rb_ary_new_from_values(count, args));
+    }
+
+    char input[48];
+    unsigned len = scalar_int(input, args[0]);
+    if (text) {
+        // Repeated immediates occupy just one identity slot.
+        if (args[0] == args[1]) {
+            memcpy(input + len, "r\4\0\0\0\0\0\0\0\0", 10);
+            len += 10;
+        } else {
+            len += scalar_int(input + len, args[1]);
+        }
+        memcpy(input + len, "T\4\0\0\0\0\0\0\0\0", 10);
+        len += 10;
+        if (!OBJ_FROZEN(args[2])) rb_str_modify(args[2]);
+    }
+    VALUE buffer = scalar_buffer;
+    scalar_buffer = Qnil;
+    if (NIL_P(buffer)) buffer = rb_str_new(NULL, GRUBY_LIMIT);
+    uint32_t frame[11] = {(uintptr_t)RSTRING_PTR(name), RSTRING_LEN(name), index,
+                          (uintptr_t)input, len, (uintptr_t)RSTRING_PTR(buffer),
+                          GRUBY_LIMIT, text};
+    if (text) {
+        frame[8] = (uintptr_t)RSTRING_PTR(args[2]);
+        frame[9] = RSTRING_LEN(args[2]);
+        frame[10] = !!OBJ_FROZEN(args[2]);
+    }
+    __wasi_ciovec_t vec = {(const uint8_t *)frame, text ? 44 : 32};
+    __wasi_size_t written = 0;
+    int err = __wasi_fd_write(GRUBY_NATIVE_FD, &vec, 1, &written);
+    if (err || !written || written > GRUBY_LIMIT)
+        rb_raise(rb_eRuntimeError, "native extension call failed");
+
+    // Only scalar replies can reuse the scratch buffer. Hand off the
+    // bytes of rows and exceptions to the normal decoder before reentry.
+    const char *out = RSTRING_PTR(buffer);
+    if (written == 1 && out[0] == 'n') {
+        scalar_buffer = buffer;
+        return Qnil;
+    }
+    if (written == 9 && out[0] == 'i') {
+        int64_t value;
+        memcpy(&value, out + 1, sizeof(value));
+        scalar_buffer = buffer;
+        return LL2NUM(value);
+    }
+    if ((written == 2 && out[0] == 'a' && !out[1]) ||
+        (written == 5 && !memcmp(out, "r\0\0\0\0", 5))) {
+        scalar_buffer = buffer;
+        return args[0];
+    }
+    VALUE result = rb_str_new(out, written);
+    scalar_buffer = buffer;
+    VALUE values = rb_ary_new_from_values(count, args);
+    VALUE roots = text && args[0] == args[1] ? rb_ary_new_from_args(2, args[0], args[2]) : values;
+    return rb_funcall(self, rb_intern("decode"), 4, result, values, roots, name);
+}
+
 static VALUE native_call(VALUE self, VALUE name, VALUE method, VALUE input, VALUE strings) {
     unsigned index = NUM2UINT(method);
     Check_Type(name, T_STRING);
@@ -186,6 +272,8 @@ static int boot(int argc, char **argv) {
     native_base = rb_define_class_under(ext, "Data", rb_cObject);
     rb_gc_register_address(&native_base);
     rb_undef_alloc_func(native_base);
+    rb_gc_register_address(&scalar_buffer);
+    rb_define_singleton_method(ext, "__native_scalar", native_scalar, -1);
     rb_define_singleton_method(ext, "__native_call", native_call, 4);
     rb_define_singleton_method(ext, "__wrap", native_wrap, 3);
     rb_define_singleton_method(ext, "__tag", native_tag, 1);
