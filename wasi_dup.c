@@ -51,3 +51,47 @@ int dup2(int fd, int target) {
     }
     return target;
 }
+
+// Preview1 does not carry ownership. The Go reactor allocates inodes in
+// order on its private MemFS (device 1). Preserve root ownership of the
+// image and report the configured guest identity on newly created inodes.
+// This metadata is independent of host credentials and is not an ACL.
+#include <sys/stat.h>
+static uid_t guest_id;
+static uint64_t image_end;
+
+void gruby_set_identity(uid_t id, uint64_t end) {
+    guest_id = id;
+    image_end = end;
+}
+
+uid_t getuid(void) { return guest_id; }
+uid_t geteuid(void) { return guest_id; }
+gid_t getgid(void) { return guest_id; }
+gid_t getegid(void) { return guest_id; }
+
+static int guest_ownership(int result, struct stat *st) {
+    if (result == 0 && guest_id && st->st_dev == 1 && st->st_ino > image_end) {
+        st->st_uid = guest_id;
+        st->st_gid = guest_id;
+    }
+    return result;
+}
+
+int __real_stat(const char *, struct stat *);
+int __real_lstat(const char *, struct stat *);
+int __real_fstat(int, struct stat *);
+int __real_fstatat(int, const char *, struct stat *, int);
+
+int __wrap_stat(const char *path, struct stat *st) {
+    return guest_ownership(__real_stat(path, st), st);
+}
+int __wrap_lstat(const char *path, struct stat *st) {
+    return guest_ownership(__real_lstat(path, st), st);
+}
+int __wrap_fstat(int fd, struct stat *st) {
+    return guest_ownership(__real_fstat(fd, st), st);
+}
+int __wrap_fstatat(int fd, const char *path, struct stat *st, int flags) {
+    return guest_ownership(__real_fstatat(fd, path, st, flags), st);
+}

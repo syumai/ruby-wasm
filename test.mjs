@@ -11,9 +11,18 @@ function start(preopens = {}) {
   wasi.initialize(instance);
   return createSession(instance);
 }
+const identity = start();
+const ids = identity.eval(`
+  GrubyExtension.__guest_identity(1001, 0)
+  raise if GrubyExtension.respond_to?(:__guest_identity)
+  [Process.uid, Process.euid, Process.gid, Process.egid]
+`);
+assert.equal(ids.value, "[1001, 1001, 1001, 1001]", ids.error);
+identity.close();
 const dir = mkdtempSync(join(tmpdir(), "ruby-wasm-"));
 try {
   const db = start({ "/tmp": dir });
+  assert.equal(db.eval("Process.uid").value, "0");
   const legacy = db.eval(`
     raise unless Encoding.find("ISO-8859-8-I") == Encoding::ISO_8859_8
     raise unless "שלום".encode("ISO-8859-8-I").encode("UTF-8") == "שלום"

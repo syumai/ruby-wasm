@@ -223,6 +223,14 @@ static size_t length;
 
 // Publish completion of a virtual child to CRuby's thread-local $?.
 // No host process is created or inspected by this interface.
+extern void gruby_set_identity(uid_t, uint64_t);
+
+static VALUE guest_identity(VALUE self, VALUE uid, VALUE end) {
+    gruby_set_identity(NUM2UINT(uid), NUM2ULL(end));
+    rb_undef_method(rb_singleton_class(self), "__guest_identity");
+    return Qnil;
+}
+
 static VALUE child_status(VALUE self, VALUE pid, VALUE code) {
     int child = NUM2INT(pid), exit_code = NUM2INT(code);
     if (child <= 0 || exit_code < 0 || exit_code > 255)
@@ -269,6 +277,7 @@ static int boot(int argc, char **argv) {
     register_cp1258();
     VALUE ext = rb_define_module("GrubyExtension");
     register_record(ext);
+    rb_define_singleton_method(ext, "__guest_identity", guest_identity, 2);
     rb_define_singleton_method(ext, "__child_status", child_status, 2);
     status_type = RTYPEDDATA_TYPE(rb_process_status_for(1, 0, 0));
     rb_define_singleton_method(ext, "__guest_status", guest_status, 2);
