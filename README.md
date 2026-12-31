@@ -176,9 +176,19 @@ SHA-256, directory containing extconf.rb and require path for the C feature.
 The standard build links the C extensions for msgpack 1.8.8, sqlite3 2.12.0,
 bcrypt 3.1.22 and Racc 1.8.1. For bcrypt salts the standalone Worker
 provides only OpenSSL::Random.random_bytes using CRuby Random.urandom.
-SQLite uses
-the amalgamation bundled in the gem, with dynamic extension loading and
-native threads disabled. The scripts link the archives into the reactor,
+SQLite uses the amalgamation bundled in the gem, with dynamic extension
+loading and native threads disabled. SQLite memory accounting is enabled
+so that `PRAGMA hard_heap_limit` applies to its allocations.
+
+The [WASI SQLite VFS](wasi_sqlite.c) coordinates private database file locks
+and WAL indexes inside a single reactor. It uses the upstream Unix VFS for
+storage. It defaults to guest locking when the root matches wasm2go MemFS
+(device 1, inode 1). The `/data` mount keeps SQLite's dot-file locks and
+does not support WAL. A WAL index can use up to 32 MiB per database within
+the guest memory limit. Do not use the guest VFS for files shared between
+reactors or processes.
+
+The scripts link the archives into the reactor,
 register Init functions with CRuby and package Ruby sources and default
 gem specifications. The host needs Python 3.12+ and Ruby with YAML support.
 Set GRUBY_BASERUBY to an absolute host Ruby path if necessary.

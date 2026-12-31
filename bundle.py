@@ -233,6 +233,7 @@ def prepare(rows, dest):
     for name in [
         "git_gems.py",
         "build_gems.py",
+        "wasi_sqlite.c",
         "link_reactor.sh",
         "stdlib.py",
         "tune_codegen.py",

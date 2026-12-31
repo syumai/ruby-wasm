@@ -89,7 +89,7 @@ for line in (root / "extensions.lock").read_text().splitlines():
                 "-DSQLITE_OMIT_LOAD_EXTENSION",
                 "-DSQLITE_ENABLE_COLUMN_METADATA",
                 "-DSQLITE_ENABLE_FTS5",
-                "-DSQLITE_DEFAULT_MEMSTATUS=0",
+                "-DSQLITE_EXTRA_INIT=gruby_sqlite_init",
                 "-D_WASI_EMULATED_MMAN",
                 "-D_WASI_EMULATED_GETPID",
                 "-c",
@@ -101,7 +101,14 @@ for line in (root / "extensions.lock").read_text().splitlines():
             check=True,
         )
         subprocess.run(
-            [sdk / "llvm-ar", "rcs", "libsqlite3.a", "sqlite3.o"], cwd=sql, check=True
+            [sdk / "clang", "-O2", "-I.", "-c", root / "wasi_sqlite.c", "-o", "guest.o"],
+            cwd=sql,
+            check=True,
+        )
+        subprocess.run(
+            [sdk / "llvm-ar", "rcs", "libsqlite3.a", "sqlite3.o", "guest.o"],
+            cwd=sql,
+            check=True,
         )
         options = [
             "--enable-system-libraries",
