@@ -1,5 +1,6 @@
 #include <ruby.h>
 #include <ruby/encoding.h>
+#include "vm_core.h"
 #include <stdint.h>
 
 #include <wasi/api.h>
@@ -144,6 +145,27 @@ static VALUE child_status(VALUE self, VALUE pid, VALUE code) {
     return rb_last_status_get();
 }
 
+// Process::Status.wait returns a status without setting $?. A canceled
+// guest task has no OS process. Encode its signal with CRuby's wait layout.
+static VALUE guest_status(VALUE self, VALUE pid, VALUE code) {
+    int child = NUM2INT(pid), result = NUM2INT(code);
+    if (child <= 0 || result < -126 || result > 255)
+        rb_raise(rb_eArgError, "invalid guest status");
+    return rb_process_status_for(child, result < 0 ? -result : result << 8, 0);
+}
+
+// Cooperative Thread objects share a WASI thread. Swap its rooted slot
+// on task switches, preserving the identity of the previous status.
+static const rb_data_type_t *status_type;
+static VALUE exchange_status(VALUE self, VALUE status) {
+    if (!NIL_P(status) && !rb_typeddata_is_kind_of(status, status_type))
+        rb_raise(rb_eTypeError, "expected Process::Status or nil");
+    rb_thread_t *thread = GET_THREAD();
+    VALUE previous = thread->last_status;
+    thread->last_status = status;
+    return previous;
+}
+
 static int boot(int argc, char **argv) {
     RUBY_INIT_STACK;
     ruby_sysinit(&argc, &argv);
@@ -158,6 +180,9 @@ static int boot(int argc, char **argv) {
     VALUE ext = rb_define_module("GrubyExtension");
     register_record(ext);
     rb_define_singleton_method(ext, "__child_status", child_status, 2);
+    status_type = RTYPEDDATA_TYPE(rb_process_status_for(1, 0, 0));
+    rb_define_singleton_method(ext, "__guest_status", guest_status, 2);
+    rb_define_singleton_method(ext, "__exchange_status", exchange_status, 1);
     native_base = rb_define_class_under(ext, "Data", rb_cObject);
     rb_gc_register_address(&native_base);
     rb_undef_alloc_func(native_base);

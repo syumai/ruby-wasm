@@ -79,6 +79,12 @@ thread's `$?` and returns the same `Process::Status`. The PID must be
 positive and the exit code must be between 0 and 255. This operation
 has no access to host processes.
 
+`GrubyExtension.__guest_status(pid, result)` builds a CRuby status without
+updating `$?`. A negative result encodes a virtual signal from 1 to 126.
+`GrubyExtension.__exchange_status(status)` swaps the current thread's
+status with an existing CRuby status or nil. The cooperative scheduler
+uses this operation to isolate `$?` across guest tasks.
+
 For [gruby native extensions](https://github.com/syumai/go-ruby/tree/main/ext),
 the reactor passes a single wasm32 frame through WASI `fd_write` on reserved
 descriptor `0x47525542`. The Go host borrows string buffers until the call

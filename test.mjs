@@ -259,4 +259,15 @@ assert.equal(child.eval(`
 assert.match(child.eval("GrubyExtension.__child_status(42, 256)").error, /invalid child status/);
 assert.equal(child.eval("$?.exitstatus").value, "17");
 assert.equal(child.eval("GrubyExtension.__child_status(124, 0).success?").value, "true");
+assert.equal(child.eval(`
+  previous = $?
+  canceled = GrubyExtension.__guest_status(125, -9)
+  raise unless $?.equal?(previous) && canceled.signaled? && canceled.termsig == 9
+  raise unless canceled.success?.nil? && canceled.exitstatus.nil?
+  raise unless GrubyExtension.__exchange_status(nil).equal?(previous) && $?.nil?
+  GrubyExtension.__exchange_status(canceled)
+  $?.equal?(canceled)
+`).value, "true");
+assert.match(child.eval("GrubyExtension.__exchange_status(Object.new)").error, /Process::Status/);
+assert.match(child.eval("GrubyExtension.__guest_status(1, -127)").error, /invalid guest status/);
 child.close();
