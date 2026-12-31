@@ -137,6 +137,14 @@ from keeping objects alive during conservative GC. The reactor reserves a 24 MiB
 setjmp buffer holds up to 96 KiB of Asyncify state for deep comparisons.
 CRuby skips mprotect guard pages on WASI.
 
+The WASI port uses CRuby's moving collector in the single-threaded
+reactor. Compacting collections finish marking, relocation and reference
+updates synchronously. They do not install signal handlers or rely on
+page protection. This also applies to automatic compaction when enabled.
+Compaction pauses Ruby execution and may temporarily grow linear memory.
+This mode assumes a single mutator and must be revisited for a threaded
+Wasm runtime.
+
 The selected libraries in [stdlib.py](stdlib.py) are registered lazily,
 including the static JSON parser and generator. The full standard library,
 dynamic native extensions, subprocesses and native threads are

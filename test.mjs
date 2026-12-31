@@ -53,6 +53,43 @@ try {
   assert.equal(result.value, "true", result.error);
   session.close();
 }
+// A collection must finish relocation and repair references before the
+// single WASI mutator resumes, even when lazy GC was requested.
+{
+  const session = start();
+  const result = session.eval(`
+    class KeptRecord < GrubyExtension::Record
+      def initialize(values) = __record_init(values)
+      def first = __record_field(0)
+    end
+    class KeptData < GrubyExtension::Data; end
+    rows = Array.new(5000) { |i| ["item-" + i.to_s, {i => i}] }
+    rows.reject!.with_index { |_, i| i.odd? }
+    record = KeptRecord.new([rows.first])
+    payload = GrubyExtension.__wrap(KeptData, "kept", "abc")
+    suspended = Fiber.new { value = rows.last; Fiber.yield; value }
+    suspended.resume
+    stats = GC.verify_compaction_references(double_heap: true, toward: :empty)
+    raise "no objects moved" unless stats[:moved].values.sum > 0
+    raise unless stats == GC.latest_compact_info
+    before = GC.stat(:compact_count)
+    begin
+      GC.auto_compact = true
+      GC.start(full_mark: true, immediate_mark: false, immediate_sweep: false)
+    ensure
+      GC.auto_compact = false
+    end
+    raise unless GC.stat(:compact_count) > before
+    GC.compact
+    GC.verify_internal_consistency
+    raise unless record.first.equal?(rows.first) && suspended.resume.equal?(rows.last)
+    raise unless GrubyExtension.__tag(payload) == "kept"
+    rows.each_with_index.all? { |(text, h), i| text == "item-" + (2*i).to_s && h[2*i] == 2*i }
+  `);
+  assert.equal(result.value, "true", result.error);
+  assert.equal(session.eval("GC.compact; rows.size").value, "2500");
+  session.close();
+}
 const a = start(),
   b = start();
 assert.equal(a.eval("RUBY_VERSION").value, '"4.1.0"');

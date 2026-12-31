@@ -83,3 +83,53 @@
 -
 +
      id_reference_chain = rb_intern_const("reference_chain");
+--- a/gc/default/default.c
++++ b/gc/default/default.c
+@@ -244,12 +244,8 @@
+ #endif
+
+ #ifndef GC_CAN_COMPILE_COMPACTION
+-#if defined(__wasi__) /* WebAssembly doesn't support signals */
+-# define GC_CAN_COMPILE_COMPACTION 0
+-#else
+ # define GC_CAN_COMPILE_COMPACTION 1
+ #endif
+-#endif
+
+ #ifndef PRINT_ENTER_EXIT_TICK
+ # define PRINT_ENTER_EXIT_TICK 0
+@@ -4827,6 +4823,10 @@
+
+ #if defined(__MINGW32__) || defined(_WIN32)
+ # define GC_COMPACTION_SUPPORTED 1
++#elif defined(__wasi__)
++/* The reactor has one mutator. The synchronous sweep below updates
++ * all references before returning to it, without a signal handler. */
++# define GC_COMPACTION_SUPPORTED GC_CAN_COMPILE_COMPACTION
+ #else
+ /* If not MinGW, Windows, or does not have mmap, we cannot use mprotect for
+  * the read barrier, so we must disable compaction. */
+@@ -4859,7 +4859,7 @@
+ }
+ #endif
+
+-#if !GC_CAN_COMPILE_COMPACTION
++#if !GC_CAN_COMPILE_COMPACTION || defined(__wasi__)
+ static void
+ uninstall_handlers(void)
+ {
+@@ -9190,6 +9190,14 @@
+         }
+     }
+
++#ifdef __wasi__
++    /* WASI cannot trap reads of protected pages. Never yield to a
++     * mutator while forwarding records exist, including auto_compact. */
++    if (objspace->flags.during_compacting) {
++        objspace->flags.immediate_sweep = TRUE;
++        gc_set_incremental_marking(objspace, FALSE);
++    }
++#endif
+     if (!GC_ENABLE_LAZY_SWEEP || objspace->flags.dont_incremental) {
+         objspace->flags.immediate_sweep = TRUE;
+     }
