@@ -215,7 +215,7 @@ static VALUE native_call(VALUE self, VALUE name, VALUE method, VALUE input, VALU
 // Asyncify trampoline, including shutdown (GC, exceptions and fibers).
 extern int rb_wasm_rt_start(int (*)(int, char **), int, char **);
 extern void register_stdlib(void);
-static int started, active, script;
+static int started, active, closing, script;
 static VALUE scope;
 static const char *code, *file;
 static char *response;
@@ -330,8 +330,10 @@ static int run(int argc, char **argv) {
 }
 
 char *session_eval(uint64_t h, const char *source, const char *filename, uint64_t mode, size_t *size) {
-    if (!active || h != 1) return NULL;
-    script = mode == 1;
+    // Mode 2 is for a suspended VM copied by the host inside an at_exit
+    // handler. Normal evaluation remains disabled throughout shutdown.
+    if (h != 1 || !(active || (closing && mode == 2))) return NULL;
+    script = mode == 1 || mode == 2;
     code = source;
     file = *filename ? filename : "(eval)";
     if (!rb_wasm_rt_start(run, 0, NULL)) return NULL;
@@ -344,5 +346,8 @@ static int shutdown_vm(int argc, char **argv) { return ruby_cleanup(0); }
 int session_close(uint64_t h) {
     if (!active || h != 1) return -1;
     active = 0;
-    return rb_wasm_rt_start(shutdown_vm, 0, NULL);
+    closing = 1;
+    int status = rb_wasm_rt_start(shutdown_vm, 0, NULL);
+    closing = 0;
+    return status;
 }
