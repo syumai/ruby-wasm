@@ -14,6 +14,24 @@ function start(preopens = {}) {
 const dir = mkdtempSync(join(tmpdir(), "ruby-wasm-"));
 try {
   const db = start({ "/tmp": dir });
+  const legacy = db.eval(`
+    raise unless Encoding.find("ISO-8859-8-I") == Encoding::ISO_8859_8
+    raise unless "שלום".encode("ISO-8859-8-I").encode("UTF-8") == "שלום"
+    vi = "Ăn theo thuở, ở theo thời."
+    bytes = vi.encode("Windows-1258")
+    raise unless bytes.unpack1("H*") == "c36e207468656f20746875f5d22c20f5d2207468656f207468f5cc692e"
+    raise unless bytes.encode("UTF-8") == vi
+    converter = Encoding::Converter.new("CP1258", "UTF-8")
+    text = bytes.bytes.map { |b| converter.convert(b.chr) }.join + converter.finish
+    raise unless text == vi
+    raise unless [97, 129, 0, 65].pack("C*").encode("UTF-8", "CP1258").codepoints == [97, 129, 0, 65]
+    256.times do |b|
+      byte = b.chr.force_encoding("CP1258")
+      raise unless byte.encode("UTF-8").encode("CP1258") == byte
+    end
+    :ok
+  `);
+  assert.equal(legacy.value, ":ok", legacy.error);
   const result = db.eval(`
     require "dbm"
     require "fcntl"

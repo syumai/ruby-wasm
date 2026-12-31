@@ -1,0 +1,93 @@
+#include "transcode_data.h"
+
+<%
+  # CP1258 replaces several CP1252 letters with Vietnamese letters,
+  # five combining tone marks and the dong sign.
+  require "windows-1252-tbl"
+  # Preserve the C1 controls from https://encoding.spec.whatwg.org/index-windows-1258.txt
+  chars = (0..255).to_h { |i| [i, i] }
+  WINDOWS_1252_TO_UCS_TBL.each { |hex, cp| chars[hex.hex] = cp }
+  [0x8a, 0x8e, 0x9a, 0x9e].each { |byte| chars[byte] = byte }
+  chars.merge!(0xc3 => 0x102, 0xcc => 0x300, 0xd0 => 0x110, 0xd2 => 0x309,
+               0xd5 => 0x1a0, 0xdd => 0x1af, 0xde => 0x303, 0xe3 => 0x103,
+               0xec => 0x301, 0xf0 => 0x111, 0xf2 => 0x323, 0xf5 => 0x1a1,
+               0xfd => 0x1b0, 0xfe => 0x20ab)
+  encode = chars.to_h { |byte, cp| [cp, "%02X" % byte] }
+  tones = [0xcc, 0xd2, 0xde, 0xec, 0xf2]
+  pairs = {}
+  chars.each do |byte, cp|
+    tones.each do |tone|
+      text = [cp, chars.fetch(tone)].pack("U*").unicode_normalize(:nfc)
+      next unless text.length == 1
+      (pairs[byte] ||= {})[tone] = text.ord
+      encode[text.ord] ||= "%02X%02X" % [byte, tone]
+    end
+  end
+  transcode_tblgen("UTF-8", "Windows-1258", encode.to_a)
+  transcode_generate_node(ActionMap.parse({"{00-ff}" => :func_so}), "from_cp1258")
+%>
+<%= transcode_generated_code %>
+
+static const unsigned short cp1258[256] = {
+<% chars.sort.each do |byte, cp| %>
+    [<%= byte %>] = <%= cp %>,
+<% end %>
+};
+
+static const unsigned short composed[256][5] = {
+<% pairs.sort.each do |byte, row| %>
+    [<%= byte %>] = { <%= tones.map { |t| row.fetch(t, 0) }.join(", ") %> },
+<% end %>
+};
+
+// Keep a potential base letter across partial Encoding::Converter inputs.
+static int reset_cp1258(void *state) {
+    *(unsigned char *)state = 0;
+    return 0;
+}
+
+static ssize_t finish_cp1258(void *state, unsigned char *out, size_t size) {
+    unsigned char base = *(unsigned char *)state;
+    reset_cp1258(state);
+    return base ? rb_uv_to_utf8((char *)out, cp1258[base]) : 0;
+}
+
+static ssize_t decode_cp1258(void *state, const unsigned char *in, size_t len,
+                             unsigned char *out, size_t size) {
+    unsigned char *base = state;
+    unsigned char byte = *in;
+    if (*base) {
+        unsigned int cp = 0;
+        switch (byte) {
+<% tones.each_with_index do |tone, index| %>
+          case <%= tone %>: cp = composed[*base][<%= index %>]; break;
+<% end %>
+        }
+        if (cp) {
+            *base = 0;
+            return rb_uv_to_utf8((char *)out, cp);
+        }
+    }
+    ssize_t n = finish_cp1258(state, out, size);
+    switch (byte) {
+<% pairs.keys.sort.each do |byte| %>
+      case <%= byte %>:
+<% end %>
+        *base = byte;
+        return n;
+      default:
+        return n + rb_uv_to_utf8((char *)out + n, cp1258[byte]);
+    }
+}
+
+static const rb_transcoder cp1258_decoder = {
+    "Windows-1258", "UTF-8", from_cp1258, TRANSCODE_TABLE_INFO,
+    1, 1, 6, asciicompat_converter,
+    1, reset_cp1258, reset_cp1258,
+    NULL, NULL, NULL, decode_cp1258, finish_cp1258
+};
+
+void register_cp1258(void) {
+<%= transcode_register_code %>
+    rb_register_transcoder(&cp1258_decoder);
+}

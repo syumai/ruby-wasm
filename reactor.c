@@ -263,6 +263,10 @@ static int boot(int argc, char **argv) {
     Init_encdb();
     Init_transdb();
     register_stdlib();
+    // Logical Hebrew uses the same byte repertoire as ISO-8859-8.
+    rb_enc_alias("ISO-8859-8-I", "ISO-8859-8");
+    extern void register_cp1258(void);
+    register_cp1258();
     VALUE ext = rb_define_module("GrubyExtension");
     register_record(ext);
     rb_define_singleton_method(ext, "__child_status", child_status, 2);

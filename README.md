@@ -161,7 +161,15 @@ Etc, CGI::EscapeExt and zlib. Go's embedded filesystem supplies their Ruby
 loaders, Monitor, Pathname and additional Ruby libraries. The standalone Worker image
 contains only the Ruby sources listed in stdlib.py. The build also generates
 the encoding registry and links selected UTF, single-byte and Japanese
-encodings, plus XML text and attribute escaping. Longer require chains use larger Asyncify buffers for setjmp,
+encodings, plus XML text and attribute escaping. The reactor registers
+`ISO-8859-8-I` as a logical Hebrew alias for `ISO-8859-8`. Its Windows-1258
+converter uses CRuby's table generator and the [Windows-1258 byte
+mapping](https://encoding.spec.whatwg.org/index-windows-1258.txt).
+It also handles precomposed Vietnamese letters by encoding base and tone
+pairs and recomposing them on input. With streaming input, a possible
+base letter is held until the next byte or `Encoding::Converter#finish`.
+
+Longer require chains use larger Asyncify buffers for setjmp,
 fibers and GC. The 64 MiB Worker memory limit still applies.
 
 Run `make wasm` here and then `make generate` in go-ruby when updating
