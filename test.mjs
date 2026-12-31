@@ -31,6 +31,28 @@ try {
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
+// Exception unwinds used to leave the first receiver in a dead VM send
+// slot scanned by the next GC. Only the live template should survive.
+{
+  const session = start();
+  const result = session.eval(`
+    class UnwindReceiver
+      def step(*) = raise ArgumentError
+    end
+    def invoke(template)
+      5.times do
+        template.clone.step(1)
+      rescue ArgumentError
+      end
+    end
+    template = UnwindReceiver.new
+    invoke(template)
+    GC.start(full_mark: true, immediate_sweep: true)
+    ObjectSpace.each_object(UnwindReceiver).to_a == [template]
+  `);
+  assert.equal(result.value, "true", result.error);
+  session.close();
+}
 const a = start(),
   b = start();
 assert.equal(a.eval("RUBY_VERSION").value, '"4.1.0"');

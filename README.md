@@ -130,7 +130,10 @@ embedding lifecycle and [Wasmify](https://github.com/goccy/wasmify)'s
 protobuf bridge. CRuby's own cross-build handles its generated sources.
 The final link uses CRuby's Asyncify runtime for stack scanning and Ruby
 exceptions. [wasi.patch](wasi.patch) increases the Asyncify buffers used by
-setjmp, GC and fibers. The reactor reserves a 24 MiB C stack. Each
+setjmp, GC and fibers. When a Ruby exception unwinds to a Wasm catch
+handler, the runtime clears the discarded C frames before restoring the
+stack pointer. This prevents stale receiver pointers in reused stack slots
+from keeping objects alive during conservative GC. The reactor reserves a 24 MiB C stack. Each
 setjmp buffer holds up to 96 KiB of Asyncify state for deep comparisons.
 CRuby skips mprotect guard pages on WASI.
 

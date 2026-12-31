@@ -31,3 +31,17 @@
  #endif
  
  struct __rb_wasm_asyncify_fiber_ctx {
+--- a/wasm/setjmp.c
++++ b/wasm/setjmp.c
+@@ -182,6 +182,11 @@
+             // (but call stop_rewind to update the asyncify state to "normal" from "unwind")
+             asyncify_stop_rewind();
+             // reset the stack pointer to what it was before the most recent call to try_f or catch_f
++            // Discard abandoned C frames before the rescue path reuses their
++            // slots. Otherwise conservative GC may retain dead Ruby receivers.
++            uintptr_t sp = (uintptr_t)rb_wasm_get_stack_pointer();
++            uintptr_t end = (uintptr_t)try_catch->stack_pointer;
++            if (sp < end) __builtin_memset((void *)sp, 0, end - sp);
+             rb_wasm_set_stack_pointer(try_catch->stack_pointer);
+             // clear the active jmpbuf because it's already stopped
+             _rb_wasm_active_jmpbuf = NULL;
