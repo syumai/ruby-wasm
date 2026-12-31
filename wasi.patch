@@ -45,3 +45,41 @@
              rb_wasm_set_stack_pointer(try_catch->stack_pointer);
              // clear the active jmpbuf because it's already stopped
              _rb_wasm_active_jmpbuf = NULL;
+--- a/ractor.c
++++ b/ractor.c
+@@ -1474,11 +1474,33 @@
+     return rb_sprintf("%"PRIsVALUE"%"PRIsVALUE, base_message, chain);
+ }
+-
++
++#ifdef __wasi__
++// A guest runs in a separate Wasm instance. Give its parent a real
++// Ractor handle, without registering another scheduler thread or heap.
++// Its mailbox belongs to the parent, which drains it before dispatch.
++static VALUE
++ractor_guest_handle(VALUE klass, VALUE name)
++{
++    VALUE handle = ractor_alloc(klass);
++    rb_ractor_t *r = RACTOR_PTR(handle);
++    ractor_init(r, name, Qnil);
++    r->pub.id = ractor_next_id();
++    r->status_ = ractor_terminated; // no local thread to join
++    r->sync.default_port_value = ractor_port_new(GET_RACTOR());
++    RB_GC_GUARD(handle);
++    return handle;
++}
++#endif
++
+ void
+ Init_Ractor(void)
+ {
+     shareable_p_pjob = rb_postponed_job_preregister(0, ractor_shareable_p_drain, NULL);
+     rb_cRactor = rb_define_class("Ractor", rb_cObject);
+     rb_undef_alloc_func(rb_cRactor);
++#ifdef __wasi__
++    VALUE guest = rb_define_class_under(rb_cRactor, "Guest", rb_cRactor);
++    rb_define_singleton_method(guest, "__guest_handle", ractor_guest_handle, 1);
++#endif
+-
++
+     id_reference_chain = rb_intern_const("reference_chain");

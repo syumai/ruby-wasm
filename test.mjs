@@ -293,3 +293,21 @@ assert.equal(child.eval(`
 assert.match(child.eval("GrubyExtension.__exchange_status(Object.new)").error, /Process::Status/);
 assert.match(child.eval("GrubyExtension.__guest_status(1, -127)").error, /invalid guest status/);
 child.close();
+
+// Parent-side handles have no local worker thread. The default port is
+// owned by the parent and must survive GC until dispatch.
+{
+  const guest = start().eval(`
+    100.times do |i|
+      handle = Ractor::Guest.__guest_handle("job")
+      raise unless Ractor === handle && handle.name == "job" && Ractor.shareable?(handle)
+      handle.default_port.send(i)
+      GC.start if (i % 10).zero?
+      raise unless handle.default_port.receive == i
+      handle.default_port.close
+    end
+    GC.start
+    Ractor.count
+  `);
+  assert.deepEqual(guest, { ok: true, value: "1" });
+}
