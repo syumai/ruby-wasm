@@ -67,6 +67,7 @@ extensions = [
     "coverage",
     "rbconfig/sizeof",
     "etc",
+    "cgi/escape",
     "psych",
     "bigdecimal",
     "dbm",
@@ -126,6 +127,7 @@ for enc in [
 ]:
     print(f'extern void Init_{enc}(void); ruby_init_ext("enc/{enc}.so", Init_{enc});')
 for trans in [
+    "escape",
     "utf_16_32",
     "single_byte",
     "japanese",

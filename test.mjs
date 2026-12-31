@@ -87,6 +87,21 @@ assert.equal(
   extensions.eval('"日本語".encode("UTF-16LE").bytesize').value,
   "6",
 );
+assert.equal(
+  extensions.eval('"a&<b>".encode(xml: :text) == "a&amp;&lt;b&gt;"').value,
+  "true",
+);
+assert.equal(
+  extensions.eval(`
+    require "cgi/escape.so"
+    value = Object.new
+    def value.to_str = "a%20b"
+    CGI.method(:escapeURIComponent).source_location.nil? &&
+      CGI.escapeURIComponent(value) == "a%2520b" &&
+      CGI.unescapeURIComponent(value, Encoding::UTF_8) == "a b"
+  `).value,
+  "true",
+);
 extensions.close();
 
 // Simulate the synchronous Go hook and access CRuby's string buffer directly.

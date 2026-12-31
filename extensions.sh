@@ -13,6 +13,7 @@ tar xf .wasmify/yaml.tar.gz --strip-components=1 -C .wasmify/yaml
 for file in .wasmify/yaml/src/*.c ruby-src/ext/psych/*.c; do
     compile -I.wasmify/yaml/include -Iruby-src/ext/psych -DYAML_VERSION_MAJOR=0 -DYAML_VERSION_MINOR=2 -DYAML_VERSION_PATCH=5 '-DYAML_VERSION_STRING="0.2.5"' "$file" -o ".wasmify/ext/${file##*/}.o"
 done
+compile -DHAVE_RB_EXT_RACTOR_SAFE ruby-src/ext/cgi/escape/escape.c -o .wasmify/ext/cgi_escape.o
 compile '-DSYSCONFDIR="/etc"' ruby-src/ext/etc/etc.c -o .wasmify/ext/etc.o
 for file in objspace objspace_dump object_tracing; do
     compile "ruby-src/ext/objspace/$file.c" -o ".wasmify/ext/$file.o"
@@ -23,7 +24,7 @@ done
 for enc in encdb utf_16be utf_16le utf_32be utf_32le iso_8859_1 windows_1252 euc_jp windows_31j shift_jis big5 cesu_8 cp949 emacs_mule euc_kr euc_tw gb18030 gb2312 gbk iso_8859_2 iso_8859_3 iso_8859_4 iso_8859_5 iso_8859_6 iso_8859_7 iso_8859_8 iso_8859_9 iso_8859_10 iso_8859_11 iso_8859_13 iso_8859_14 iso_8859_15 iso_8859_16 koi8_r koi8_u windows_1250 windows_1251 windows_1253 windows_1254 windows_1257; do
     compile -DONIG_ENC_REGISTER=rb_enc_register "ruby-src/enc/$enc.c" -o ".wasmify/ext/$enc.o"
 done
-for trans in transdb utf_16_32 single_byte japanese japanese_euc japanese_sjis iso2022 big5 cesu_8 chinese gb18030 gbk korean; do
+for trans in transdb escape utf_16_32 single_byte japanese japanese_euc japanese_sjis iso2022 big5 cesu_8 chinese gb18030 gbk korean; do
     compile -DEXTSTATIC=1 "ruby-src/enc/trans/$trans.c" -o ".wasmify/ext/trans_$trans.o"
 done
 if [ ! -f .wasmify/zlib.tar.gz ]; then

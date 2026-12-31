@@ -140,11 +140,11 @@ script is adapted from sandbox-workers (MIT).
 The reactor also statically links StringIO, StringScanner, Date,
 Digest (MD5, RIPEMD-160, SHA-1, SHA-2 and BubbleBabble), DBM (SDBM backend),
 Fcntl, io/nonblock, BigDecimal, Psych with libyaml, Ripper,
-Etc and zlib. Go's embedded filesystem supplies their Ruby
+Etc, CGI::EscapeExt and zlib. Go's embedded filesystem supplies their Ruby
 loaders, Monitor, Pathname and additional Ruby libraries. The standalone Worker image
 contains only the Ruby sources listed in stdlib.py. The build also generates
 the encoding registry and links selected UTF, single-byte and Japanese
-encodings. Longer require chains use larger Asyncify buffers for setjmp,
+encodings, plus XML text and attribute escaping. Longer require chains use larger Asyncify buffers for setjmp,
 fibers and GC. The 64 MiB Worker memory limit still applies.
 
 Run `make wasm` here and then `make generate` in go-ruby when updating
