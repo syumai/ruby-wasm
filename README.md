@@ -169,6 +169,16 @@ It also handles precomposed Vietnamese letters by encoding base and tone
 pairs and recomposing them on input. With streaming input, a possible
 base letter is held until the next byte or `Encoding::Converter#finish`.
 
+BigDecimal 4.1.4 uses 64-bit decimal exponents in the reactor. The build
+includes [a private header](wasi_bigdecimal.h) only when compiling the
+upstream `bigdecimal.c`. Ruby objects and pointers retain the wasm32 ABI.
+Use exponential notation or a precision limit with widely separated
+exponents. Fixed-point output and exact arithmetic can require more
+memory than the guest can address. The adapter rejects oversized strings
+and decimal buffers before narrowing their lengths. `RbConfig::LIMITS`
+reports guest integer limits, so `INTPTR_MAX` cannot be used to infer
+the maximum decimal exponent.
+
 Longer require chains use larger Asyncify buffers for setjmp,
 fibers and GC. The 64 MiB Worker memory limit still applies.
 

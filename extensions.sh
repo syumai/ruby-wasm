@@ -3,7 +3,11 @@ mkdir -p .wasmify/decimal .wasmify/yaml
 tar xf ruby-src/gems/bigdecimal-4.1.4.gem -C .wasmify/decimal data.tar.gz
 tar xzf .wasmify/decimal/data.tar.gz -C .wasmify/decimal
 for file in bigdecimal missing; do
-    compile -DBIGDECIMAL_USE_VP_TEST_METHODS -DHAVE_LABS -DHAVE_LLABS -DHAVE_ISFINITE -DHAVE_RB_RATIONAL_NUM -DHAVE_RB_RATIONAL_DEN -DHAVE_RB_COMPLEX_REAL -DHAVE_RB_COMPLEX_IMAG -DHAVE_RB_OPTS_EXCEPTION_P -DHAVE_RB_CATEGORY_WARN -DHAVE_CONST_RB_WARN_CATEGORY_DEPRECATED -DHAVE_RUBY_ATOMIC_H -DHAVE_RUBY_INTERNAL_HAS_BUILTIN_H -DHAVE_RUBY_INTERNAL_STATIC_ASSERT_H ".wasmify/decimal/ext/bigdecimal/$file.c" -o ".wasmify/ext/decimal_$file.o"
+    decimal_flags=()
+    if [ "$file" = bigdecimal ]; then
+        decimal_flags=(-include wasi_bigdecimal.h)
+    fi
+    compile "${decimal_flags[@]}" -DBIGDECIMAL_USE_VP_TEST_METHODS -DHAVE_LABS -DHAVE_LLABS -DHAVE_ISFINITE -DHAVE_RB_RATIONAL_NUM -DHAVE_RB_RATIONAL_DEN -DHAVE_RB_COMPLEX_REAL -DHAVE_RB_COMPLEX_IMAG -DHAVE_RB_OPTS_EXCEPTION_P -DHAVE_RB_CATEGORY_WARN -DHAVE_CONST_RB_WARN_CATEGORY_DEPRECATED -DHAVE_RUBY_ATOMIC_H -DHAVE_RUBY_INTERNAL_HAS_BUILTIN_H -DHAVE_RUBY_INTERNAL_STATIC_ASSERT_H ".wasmify/decimal/ext/bigdecimal/$file.c" -o ".wasmify/ext/decimal_$file.o"
 done
 if [ ! -f .wasmify/yaml.tar.gz ]; then
     curl -fLsS --retry 3 https://pyyaml.org/download/libyaml/yaml-0.2.5.tar.gz -o .wasmify/yaml.tar.gz

@@ -18,6 +18,25 @@ const ids = identity.eval(`
   [Process.uid, Process.euid, Process.gid, Process.egid]
 `);
 assert.equal(ids.value, "[1001, 1001, 1001, 1001]", ids.error);
+const decimals = identity.eval(`
+  require 'bigdecimal'
+  require 'rbconfig/sizeof'
+  raise unless RbConfig::SIZEOF['void*'] == 4
+  x = BigDecimal('1e1000000000000')
+  y = BigDecimal('1e-1000000000000')
+  raise unless x.precision == 1000000000001 && y.scale == 1000000000000
+  raise unless x.sub(y, 10) == x && x * y == 1
+  raise unless BigDecimal(x.to_s).split == x.split
+  [-> { x.to_s('F') }, -> { y.to_s('F') }, -> { x + y }, -> { x - y }].each do |op|
+    begin
+      op.call
+      raise "expected oversized result to be rejected"
+    rescue RangeError
+    end
+  end
+  [x.exponent, y.exponent]
+`);
+assert.equal(decimals.value, "[1000000000001, -999999999999]", decimals.error);
 identity.close();
 const dir = mkdtempSync(join(tmpdir(), "ruby-wasm-"));
 try {
