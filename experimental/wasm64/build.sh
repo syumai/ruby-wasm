@@ -7,7 +7,7 @@ sdk=$root/.wasmify/wasi-sdk
 export PATH="$root/.wasmify/binaryen-version_130/bin:$root/.wasmify:$PATH"
 work=$root/.wasmify/lp64
 mkdir "$work"
-cp *.sh *.c *.cc *.h *.py *.rb *.trans *.patch *.yaml *.json extensions.lock LICENSE-* "$work/"
+cp *.sh *.c *.cc *.h *.py *.rb *.trans *.patch *.yaml *.json extensions.lock DISTRIBUTION.md LICENSE-* "$work/"
 cp -R licenses "$work/"
 cd "$work"
 mkdir -p .wasmify/wasi-sdk/bin bridge rt resource/lib/wasm64-unknown-wasip1
