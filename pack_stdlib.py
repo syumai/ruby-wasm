@@ -1,6 +1,8 @@
 """Package pure Ruby libraries from the matching CRuby source checkout."""
 
 from pathlib import Path
+import os
+import re
 import zipfile
 import sys
 
@@ -47,6 +49,11 @@ with zipfile.ZipFile("ruby-stdlib.zip", "w") as z:
         z.writestr(zipfile.ZipInfo("openssl.rb"), Path("openssl_random.rb").read_bytes(), zipfile.ZIP_DEFLATED)
 
     config = (src / "rbconfig.rb").read_text()
+    # The cross compiler and build Ruby can live outside the source tree.
+    config = re.sub(r"--with-baseruby=[^']+", "--with-baseruby=ruby", config)
+    if sdk := os.environ.get("GRUBY_WASI_SDK"):
+        config = config.replace(sdk, "/opt/wasi-sdk")
+        config = config.replace(str(Path(sdk).resolve()), "/opt/wasi-sdk")
     config = config.replace(
         str(src.resolve().parent / ".wasmify" / "wasi-sdk"), "/opt/wasi-sdk"
     )

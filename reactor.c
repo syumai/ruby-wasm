@@ -85,7 +85,9 @@ static VALUE scalar_buffer = Qnil;
 
 static unsigned scalar_int(char *out, VALUE value) {
     out[0] = 'i';
-    uint32_t n = snprintf(out + 5, 16, "%ld", FIX2LONG(value));
+    int count = snprintf(out + 5, 21, "%ld", FIX2LONG(value));
+    if (count < 0 || count >= 21) rb_raise(rb_eRangeError, "invalid scalar integer");
+    uint32_t n = (uint32_t)count;
     memcpy(out + 1, &n, sizeof(n));
     return n + 6;
 }
@@ -108,7 +110,8 @@ static VALUE native_scalar(int argc, VALUE *argv, VALUE self) {
                           rb_ary_new_from_values(count, args));
     }
 
-    char input[48];
+    // Two signed decimal longs (20 chars plus framing) and one text reference.
+    char input[2 * (20 + 6) + 10];
     unsigned len = scalar_int(input, args[0]);
     if (text) {
         // Repeated immediates occupy just one identity slot.

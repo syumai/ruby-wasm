@@ -1,0 +1,373 @@
+diff --git a/libc-bottom-half/headers/public/wasi/wasip1.h b/libc-bottom-half/headers/public/wasi/wasip1.h
+index afca1aa..393c6ed 100644
+--- a/libc-bottom-half/headers/public/wasi/wasip1.h
++++ b/libc-bottom-half/headers/public/wasi/wasip1.h
+@@ -27,9 +27,7 @@
+ #error <wasi/api.h> is only supported on WASI platforms.
+ #endif
+ 
+-#ifndef __wasm32__
+-#error <wasi/api.h> only supports wasm32; doesn't yet support wasm64
+-#endif
++
+ 
+ #include <stddef.h>
+ #include <stdint.h>
+@@ -42,7 +40,7 @@ _Static_assert(_Alignof(int32_t) == 4, "non-wasi data layout");
+ _Static_assert(_Alignof(uint32_t) == 4, "non-wasi data layout");
+ _Static_assert(_Alignof(int64_t) == 8, "non-wasi data layout");
+ _Static_assert(_Alignof(uint64_t) == 8, "non-wasi data layout");
+-_Static_assert(_Alignof(void *) == 4, "non-wasi data layout");
++_Static_assert(_Alignof(void *) == 8, "non-wasi data layout");
+ 
+ #ifdef __cplusplus
+ extern "C" {
+@@ -52,8 +50,8 @@ extern "C" {
+ #define __WASI_DIRCOOKIE_START (UINT64_C(0))
+ typedef __SIZE_TYPE__ __wasi_size_t;
+ 
+-_Static_assert(sizeof(__wasi_size_t) == 4, "witx calculated size");
+-_Static_assert(_Alignof(__wasi_size_t) == 4, "witx calculated align");
++_Static_assert(sizeof(__wasi_size_t) == 8, "witx calculated size");
++_Static_assert(_Alignof(__wasi_size_t) == 8, "witx calculated align");
+ 
+ /**
+  * Non-negative file size or length of a region within a file.
+@@ -694,10 +692,10 @@ typedef struct __wasi_iovec_t {
+ 
+ } __wasi_iovec_t;
+ 
+-_Static_assert(sizeof(__wasi_iovec_t) == 8, "witx calculated size");
+-_Static_assert(_Alignof(__wasi_iovec_t) == 4, "witx calculated align");
++_Static_assert(sizeof(__wasi_iovec_t) == 16, "witx calculated size");
++_Static_assert(_Alignof(__wasi_iovec_t) == 8, "witx calculated align");
+ _Static_assert(offsetof(__wasi_iovec_t, buf) == 0, "witx calculated offset");
+-_Static_assert(offsetof(__wasi_iovec_t, buf_len) == 4,
++_Static_assert(offsetof(__wasi_iovec_t, buf_len) == 8,
+                "witx calculated offset");
+ 
+ /**
+@@ -716,10 +714,10 @@ typedef struct __wasi_ciovec_t {
+ 
+ } __wasi_ciovec_t;
+ 
+-_Static_assert(sizeof(__wasi_ciovec_t) == 8, "witx calculated size");
+-_Static_assert(_Alignof(__wasi_ciovec_t) == 4, "witx calculated align");
++_Static_assert(sizeof(__wasi_ciovec_t) == 16, "witx calculated size");
++_Static_assert(_Alignof(__wasi_ciovec_t) == 8, "witx calculated align");
+ _Static_assert(offsetof(__wasi_ciovec_t, buf) == 0, "witx calculated offset");
+-_Static_assert(offsetof(__wasi_ciovec_t, buf_len) == 4,
++_Static_assert(offsetof(__wasi_ciovec_t, buf_len) == 8,
+                "witx calculated offset");
+ 
+ /**
+@@ -1430,8 +1428,8 @@ typedef struct __wasi_prestat_dir_t {
+ 
+ } __wasi_prestat_dir_t;
+ 
+-_Static_assert(sizeof(__wasi_prestat_dir_t) == 4, "witx calculated size");
+-_Static_assert(_Alignof(__wasi_prestat_dir_t) == 4, "witx calculated align");
++_Static_assert(sizeof(__wasi_prestat_dir_t) == 8, "witx calculated size");
++_Static_assert(_Alignof(__wasi_prestat_dir_t) == 8, "witx calculated align");
+ _Static_assert(offsetof(__wasi_prestat_dir_t, pr_name_len) == 0,
+                "witx calculated offset");
+ 
+@@ -1446,8 +1444,8 @@ typedef struct __wasi_prestat_t {
+   __wasi_prestat_u_t u;
+ } __wasi_prestat_t;
+ 
+-_Static_assert(sizeof(__wasi_prestat_t) == 8, "witx calculated size");
+-_Static_assert(_Alignof(__wasi_prestat_t) == 4, "witx calculated align");
++_Static_assert(sizeof(__wasi_prestat_t) == 16, "witx calculated size");
++_Static_assert(_Alignof(__wasi_prestat_t) == 8, "witx calculated align");
+ 
+ /**
+  * @defgroup wasi_snapshot_preview1
+diff --git a/libc-bottom-half/sources/__wasilibc_real.c b/libc-bottom-half/sources/__wasilibc_real.c
+index a8665d3..5c4e3c9 100644
+--- a/libc-bottom-half/sources/__wasilibc_real.c
++++ b/libc-bottom-half/sources/__wasilibc_real.c
+@@ -22,8 +22,17 @@ int32_t __imported_wasi_snapshot_preview1_args_get(int32_t arg0, int32_t arg1)
+                    __import_name__("args_get")));
+ 
+ __wasi_errno_t __wasi_args_get(uint8_t **argv, uint8_t *argv_buf) {
++  size_t count, bytes;
++  __wasi_errno_t error = __wasi_args_sizes_get(&count, &bytes);
++  if (error) return error;
+   int32_t ret = __imported_wasi_snapshot_preview1_args_get((int32_t)argv,
+                                                            (int32_t)argv_buf);
++  if (!ret) while (count) {
++    --count;
++    uint32_t addr;
++    memcpy(&addr, (uint8_t *)argv + count * 4, 4);
++    argv[count] = (uint8_t *)(uintptr_t)addr;
++  }
+   return (uint16_t)ret;
+ }
+ 
+@@ -34,8 +43,12 @@ int32_t __imported_wasi_snapshot_preview1_args_sizes_get(int32_t arg0,
+ 
+ __wasi_errno_t __wasi_args_sizes_get(__wasi_size_t *retptr0,
+                                      __wasi_size_t *retptr1) {
++  uint32_t wire_retptr0 = 0;
++  uint32_t wire_retptr1 = 0;
+   int32_t ret = __imported_wasi_snapshot_preview1_args_sizes_get(
+-      (int32_t)retptr0, (int32_t)retptr1);
++      (int32_t)(uintptr_t)&wire_retptr0, (int32_t)(uintptr_t)&wire_retptr1);
++  if (!ret) *retptr0 = wire_retptr0;
++  if (!ret) *retptr1 = wire_retptr1;
+   return (uint16_t)ret;
+ }
+ 
+@@ -45,8 +58,17 @@ int32_t __imported_wasi_snapshot_preview1_environ_get(int32_t arg0,
+                    __import_name__("environ_get")));
+ 
+ __wasi_errno_t __wasi_environ_get(uint8_t **environ, uint8_t *environ_buf) {
++  size_t count, bytes;
++  __wasi_errno_t error = __wasi_environ_sizes_get(&count, &bytes);
++  if (error) return error;
+   int32_t ret = __imported_wasi_snapshot_preview1_environ_get(
+       (int32_t)environ, (int32_t)environ_buf);
++  if (!ret) while (count) {
++    --count;
++    uint32_t addr;
++    memcpy(&addr, (uint8_t *)environ + count * 4, 4);
++    environ[count] = (uint8_t *)(uintptr_t)addr;
++  }
+   return (uint16_t)ret;
+ }
+ 
+@@ -57,8 +79,12 @@ int32_t __imported_wasi_snapshot_preview1_environ_sizes_get(int32_t arg0,
+ 
+ __wasi_errno_t __wasi_environ_sizes_get(__wasi_size_t *retptr0,
+                                         __wasi_size_t *retptr1) {
++  uint32_t wire_retptr0 = 0;
++  uint32_t wire_retptr1 = 0;
+   int32_t ret = __imported_wasi_snapshot_preview1_environ_sizes_get(
+-      (int32_t)retptr0, (int32_t)retptr1);
++      (int32_t)(uintptr_t)&wire_retptr0, (int32_t)(uintptr_t)&wire_retptr1);
++  if (!ret) *retptr0 = wire_retptr0;
++  if (!ret) *retptr1 = wire_retptr1;
+   return (uint16_t)ret;
+ }
+ 
+@@ -217,9 +243,19 @@ int32_t __imported_wasi_snapshot_preview1_fd_pread(int32_t arg0, int32_t arg1,
+ __wasi_errno_t __wasi_fd_pread(__wasi_fd_t fd, const __wasi_iovec_t *iovs,
+                                size_t iovs_len, __wasi_filesize_t offset,
+                                __wasi_size_t *retptr0) {
++  if (iovs_len > UINT32_MAX) return __WASI_ERRNO_OVERFLOW;
++  uint32_t wire_retptr0 = 0;
++  if (iovs_len > 1024) return __WASI_ERRNO_INVAL;
++  uint32_t wire[2 * (iovs_len ? iovs_len : 1)];
++  for (size_t i = 0; i < iovs_len; i++) {
++    if (iovs[i].buf_len > UINT32_MAX || (uintptr_t)iovs[i].buf > UINT32_MAX) return __WASI_ERRNO_OVERFLOW;
++    wire[i*2] = (uint32_t)(uintptr_t)iovs[i].buf;
++    wire[i*2+1] = (uint32_t)iovs[i].buf_len;
++  }
+   int32_t ret = __imported_wasi_snapshot_preview1_fd_pread(
+-      (int32_t)fd, (int32_t)iovs, (int32_t)iovs_len, (int64_t)offset,
+-      (int32_t)retptr0);
++      (int32_t)fd, (int32_t)(uintptr_t)wire, (int32_t)iovs_len, (int64_t)offset,
++      (int32_t)(uintptr_t)&wire_retptr0);
++  if (!ret) *retptr0 = wire_retptr0;
+   return (uint16_t)ret;
+ }
+ 
+@@ -230,8 +266,10 @@ int32_t __imported_wasi_snapshot_preview1_fd_prestat_get(int32_t arg0,
+ 
+ __wasi_errno_t __wasi_fd_prestat_get(__wasi_fd_t fd,
+                                      __wasi_prestat_t *retptr0) {
++  uint32_t wire[2] = {0};
+   int32_t ret = __imported_wasi_snapshot_preview1_fd_prestat_get(
+-      (int32_t)fd, (int32_t)retptr0);
++      (int32_t)fd, (int32_t)(uintptr_t)wire);
++  if (!ret) { retptr0->tag = wire[0] & 255; retptr0->u.dir.pr_name_len = wire[1]; }
+   return (uint16_t)ret;
+ }
+ 
+@@ -243,6 +281,7 @@ int32_t __imported_wasi_snapshot_preview1_fd_prestat_dir_name(int32_t arg0,
+ 
+ __wasi_errno_t __wasi_fd_prestat_dir_name(__wasi_fd_t fd, uint8_t *path,
+                                           __wasi_size_t path_len) {
++  if (path_len > UINT32_MAX) return __WASI_ERRNO_OVERFLOW;
+   int32_t ret = __imported_wasi_snapshot_preview1_fd_prestat_dir_name(
+       (int32_t)fd, (int32_t)path, (int32_t)path_len);
+   return (uint16_t)ret;
+@@ -257,9 +296,19 @@ int32_t __imported_wasi_snapshot_preview1_fd_pwrite(int32_t arg0, int32_t arg1,
+ __wasi_errno_t __wasi_fd_pwrite(__wasi_fd_t fd, const __wasi_ciovec_t *iovs,
+                                 size_t iovs_len, __wasi_filesize_t offset,
+                                 __wasi_size_t *retptr0) {
++  if (iovs_len > UINT32_MAX) return __WASI_ERRNO_OVERFLOW;
++  uint32_t wire_retptr0 = 0;
++  if (iovs_len > 1024) return __WASI_ERRNO_INVAL;
++  uint32_t wire[2 * (iovs_len ? iovs_len : 1)];
++  for (size_t i = 0; i < iovs_len; i++) {
++    if (iovs[i].buf_len > UINT32_MAX || (uintptr_t)iovs[i].buf > UINT32_MAX) return __WASI_ERRNO_OVERFLOW;
++    wire[i*2] = (uint32_t)(uintptr_t)iovs[i].buf;
++    wire[i*2+1] = (uint32_t)iovs[i].buf_len;
++  }
+   int32_t ret = __imported_wasi_snapshot_preview1_fd_pwrite(
+-      (int32_t)fd, (int32_t)iovs, (int32_t)iovs_len, (int64_t)offset,
+-      (int32_t)retptr0);
++      (int32_t)fd, (int32_t)(uintptr_t)wire, (int32_t)iovs_len, (int64_t)offset,
++      (int32_t)(uintptr_t)&wire_retptr0);
++  if (!ret) *retptr0 = wire_retptr0;
+   return (uint16_t)ret;
+ }
+ 
+@@ -270,8 +319,18 @@ int32_t __imported_wasi_snapshot_preview1_fd_read(int32_t arg0, int32_t arg1,
+ 
+ __wasi_errno_t __wasi_fd_read(__wasi_fd_t fd, const __wasi_iovec_t *iovs,
+                               size_t iovs_len, __wasi_size_t *retptr0) {
++  if (iovs_len > UINT32_MAX) return __WASI_ERRNO_OVERFLOW;
++  uint32_t wire_retptr0 = 0;
++  if (iovs_len > 1024) return __WASI_ERRNO_INVAL;
++  uint32_t wire[2 * (iovs_len ? iovs_len : 1)];
++  for (size_t i = 0; i < iovs_len; i++) {
++    if (iovs[i].buf_len > UINT32_MAX || (uintptr_t)iovs[i].buf > UINT32_MAX) return __WASI_ERRNO_OVERFLOW;
++    wire[i*2] = (uint32_t)(uintptr_t)iovs[i].buf;
++    wire[i*2+1] = (uint32_t)iovs[i].buf_len;
++  }
+   int32_t ret = __imported_wasi_snapshot_preview1_fd_read(
+-      (int32_t)fd, (int32_t)iovs, (int32_t)iovs_len, (int32_t)retptr0);
++      (int32_t)fd, (int32_t)(uintptr_t)wire, (int32_t)iovs_len, (int32_t)(uintptr_t)&wire_retptr0);
++  if (!ret) *retptr0 = wire_retptr0;
+   return (uint16_t)ret;
+ }
+ 
+@@ -285,9 +344,12 @@ __wasi_errno_t __wasi_fd_readdir(__wasi_fd_t fd, uint8_t *buf,
+                                  __wasi_size_t buf_len,
+                                  __wasi_dircookie_t cookie,
+                                  __wasi_size_t *retptr0) {
++  if (buf_len > UINT32_MAX) return __WASI_ERRNO_OVERFLOW;
++  uint32_t wire_retptr0 = 0;
+   int32_t ret = __imported_wasi_snapshot_preview1_fd_readdir(
+       (int32_t)fd, (int32_t)buf, (int32_t)buf_len, (int64_t)cookie,
+-      (int32_t)retptr0);
++      (int32_t)(uintptr_t)&wire_retptr0);
++  if (!ret) *retptr0 = wire_retptr0;
+   return (uint16_t)ret;
+ }
+ 
+@@ -341,8 +403,18 @@ int32_t __imported_wasi_snapshot_preview1_fd_write(int32_t arg0, int32_t arg1,
+ 
+ __wasi_errno_t __wasi_fd_write(__wasi_fd_t fd, const __wasi_ciovec_t *iovs,
+                                size_t iovs_len, __wasi_size_t *retptr0) {
++  if (iovs_len > UINT32_MAX) return __WASI_ERRNO_OVERFLOW;
++  uint32_t wire_retptr0 = 0;
++  if (iovs_len > 1024) return __WASI_ERRNO_INVAL;
++  uint32_t wire[2 * (iovs_len ? iovs_len : 1)];
++  for (size_t i = 0; i < iovs_len; i++) {
++    if (iovs[i].buf_len > UINT32_MAX || (uintptr_t)iovs[i].buf > UINT32_MAX) return __WASI_ERRNO_OVERFLOW;
++    wire[i*2] = (uint32_t)(uintptr_t)iovs[i].buf;
++    wire[i*2+1] = (uint32_t)iovs[i].buf_len;
++  }
+   int32_t ret = __imported_wasi_snapshot_preview1_fd_write(
+-      (int32_t)fd, (int32_t)iovs, (int32_t)iovs_len, (int32_t)retptr0);
++      (int32_t)fd, (int32_t)(uintptr_t)wire, (int32_t)iovs_len, (int32_t)(uintptr_t)&wire_retptr0);
++  if (!ret) *retptr0 = wire_retptr0;
+   return (uint16_t)ret;
+ }
+ 
+@@ -441,10 +513,13 @@ int32_t __imported_wasi_snapshot_preview1_path_readlink(
+ __wasi_errno_t __wasi_path_readlink(__wasi_fd_t fd, const char *path,
+                                     uint8_t *buf, __wasi_size_t buf_len,
+                                     __wasi_size_t *retptr0) {
++  if (buf_len > UINT32_MAX) return __WASI_ERRNO_OVERFLOW;
++  uint32_t wire_retptr0 = 0;
+   size_t path_len = strlen(path);
+   int32_t ret = __imported_wasi_snapshot_preview1_path_readlink(
+       (int32_t)fd, (int32_t)path, (int32_t)path_len, (int32_t)buf,
+-      (int32_t)buf_len, (int32_t)retptr0);
++      (int32_t)buf_len, (int32_t)(uintptr_t)&wire_retptr0);
++  if (!ret) *retptr0 = wire_retptr0;
+   return (uint16_t)ret;
+ }
+ 
+@@ -514,8 +589,11 @@ __wasi_errno_t __wasi_poll_oneoff(const __wasi_subscription_t *in,
+                                   __wasi_event_t *out,
+                                   __wasi_size_t nsubscriptions,
+                                   __wasi_size_t *retptr0) {
++  if (nsubscriptions > UINT32_MAX) return __WASI_ERRNO_OVERFLOW;
++  uint32_t wire_retptr0 = 0;
+   int32_t ret = __imported_wasi_snapshot_preview1_poll_oneoff(
+-      (int32_t)in, (int32_t)out, (int32_t)nsubscriptions, (int32_t)retptr0);
++      (int32_t)in, (int32_t)out, (int32_t)nsubscriptions, (int32_t)(uintptr_t)&wire_retptr0);
++  if (!ret) *retptr0 = wire_retptr0;
+   return (uint16_t)ret;
+ }
+ 
+@@ -541,6 +619,7 @@ int32_t __imported_wasi_snapshot_preview1_random_get(int32_t arg0, int32_t arg1)
+                    __import_name__("random_get")));
+ 
+ __wasi_errno_t __wasi_random_get(uint8_t *buf, __wasi_size_t buf_len) {
++  if (buf_len > UINT32_MAX) return __WASI_ERRNO_OVERFLOW;
+   int32_t ret = __imported_wasi_snapshot_preview1_random_get((int32_t)buf,
+                                                              (int32_t)buf_len);
+   return (uint16_t)ret;
+@@ -569,9 +648,19 @@ __wasi_errno_t __wasi_sock_recv(__wasi_fd_t fd, const __wasi_iovec_t *ri_data,
+                                 size_t ri_data_len, __wasi_riflags_t ri_flags,
+                                 __wasi_size_t *retptr0,
+                                 __wasi_roflags_t *retptr1) {
++  if (ri_data_len > UINT32_MAX) return __WASI_ERRNO_OVERFLOW;
++  uint32_t wire_retptr0 = 0;
++  if (ri_data_len > 1024) return __WASI_ERRNO_INVAL;
++  uint32_t wire[2 * (ri_data_len ? ri_data_len : 1)];
++  for (size_t i = 0; i < ri_data_len; i++) {
++    if (ri_data[i].buf_len > UINT32_MAX || (uintptr_t)ri_data[i].buf > UINT32_MAX) return __WASI_ERRNO_OVERFLOW;
++    wire[i*2] = (uint32_t)(uintptr_t)ri_data[i].buf;
++    wire[i*2+1] = (uint32_t)ri_data[i].buf_len;
++  }
+   int32_t ret = __imported_wasi_snapshot_preview1_sock_recv(
+-      (int32_t)fd, (int32_t)ri_data, (int32_t)ri_data_len, ri_flags,
+-      (int32_t)retptr0, (int32_t)retptr1);
++      (int32_t)fd, (int32_t)(uintptr_t)wire, (int32_t)ri_data_len, ri_flags,
++      (int32_t)(uintptr_t)&wire_retptr0, (int32_t)retptr1);
++  if (!ret) *retptr0 = wire_retptr0;
+   return (uint16_t)ret;
+ }
+ 
+@@ -584,9 +673,19 @@ int32_t __imported_wasi_snapshot_preview1_sock_send(int32_t arg0, int32_t arg1,
+ __wasi_errno_t __wasi_sock_send(__wasi_fd_t fd, const __wasi_ciovec_t *si_data,
+                                 size_t si_data_len, __wasi_siflags_t si_flags,
+                                 __wasi_size_t *retptr0) {
++  if (si_data_len > UINT32_MAX) return __WASI_ERRNO_OVERFLOW;
++  uint32_t wire_retptr0 = 0;
++  if (si_data_len > 1024) return __WASI_ERRNO_INVAL;
++  uint32_t wire[2 * (si_data_len ? si_data_len : 1)];
++  for (size_t i = 0; i < si_data_len; i++) {
++    if (si_data[i].buf_len > UINT32_MAX || (uintptr_t)si_data[i].buf > UINT32_MAX) return __WASI_ERRNO_OVERFLOW;
++    wire[i*2] = (uint32_t)(uintptr_t)si_data[i].buf;
++    wire[i*2+1] = (uint32_t)si_data[i].buf_len;
++  }
+   int32_t ret = __imported_wasi_snapshot_preview1_sock_send(
+-      (int32_t)fd, (int32_t)si_data, (int32_t)si_data_len, (int32_t)si_flags,
+-      (int32_t)retptr0);
++      (int32_t)fd, (int32_t)(uintptr_t)wire, (int32_t)si_data_len, (int32_t)si_flags,
++      (int32_t)(uintptr_t)&wire_retptr0);
++  if (!ret) *retptr0 = wire_retptr0;
+   return (uint16_t)ret;
+ }
+ 
+diff --git a/libc-top-half/musl/arch/wasm32/atomic_arch.h b/libc-top-half/musl/arch/wasm32/atomic_arch.h
+index c24ce2d..577f848 100644
+--- a/libc-top-half/musl/arch/wasm32/atomic_arch.h
++++ b/libc-top-half/musl/arch/wasm32/atomic_arch.h
+@@ -4,3 +4,4 @@
+ #define a_clz_64 __builtin_clzll
+ #define a_ctz_32 __builtin_ctz
+ #define a_ctz_64 __builtin_ctzll
++#define a_cas_p(p,t,s) __sync_val_compare_and_swap((void *volatile *)(p),(t),(s))
+diff --git a/libc-top-half/musl/src/env/__init_tls.c b/libc-top-half/musl/src/env/__init_tls.c
+index 244d90f..42180d4 100644
+--- a/libc-top-half/musl/src/env/__init_tls.c
++++ b/libc-top-half/musl/src/env/__init_tls.c
+@@ -53,7 +53,7 @@ static inline unsigned char *get_stack_pointer() {
+       "local.set %0\n"
+       : "=r"(sp));
+ #else
+-  __asm__(".globaltype __stack_pointer, i32\n"
++  __asm__(".globaltype __stack_pointer, i64\n"
+           "global.get __stack_pointer\n"
+           "local.set %0\n"
+           : "=r"(sp));
