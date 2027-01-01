@@ -65,6 +65,7 @@ p.write_text(p.read_text().replace('(i32) -> (i32)', '(i64) -> (i32)')
              .replace('__stack_pointer, i32', '__stack_pointer, i64')
              .replace('i32, i32', 'i64, i32'))
 PY
+patch -s -d ruby-src -p1 < "$src/gc.patch"
 export CC="$work/cc" LD="$work/cc"
 bash config.sh
 bash bridge.sh

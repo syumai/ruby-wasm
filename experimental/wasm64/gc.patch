@@ -1,0 +1,20 @@
+--- a/gc.c
++++ b/gc.c
+@@ -3535,7 +3535,16 @@
+     each_location_ptr(ctx, stack_start, stack_end, gc_mark_maybe_each_location, NULL);
+ 
+     rb_wasm_scan_locals(rb_mark_locations);
+-    each_location_ptr(ctx, rb_stack_range_tmp[0], rb_stack_range_tmp[1], gc_mark_maybe_each_location, NULL);
++    // Binaryen spills i32 and i64 locals consecutively. A VALUE can
++    // start four bytes past a naturally aligned address on Memory64.
++    const unsigned char *pos = (const unsigned char *)rb_stack_range_tmp[0];
++    const unsigned char *end = (const unsigned char *)rb_stack_range_tmp[1];
++    while (end - pos >= (ptrdiff_t)sizeof(VALUE)) {
++        VALUE obj;
++        memcpy(&obj, pos, sizeof(obj));
++        gc_mark_maybe_internal(ctx, obj);
++        pos += sizeof(uint32_t);
++    }
+ }
+ 
+ # endif

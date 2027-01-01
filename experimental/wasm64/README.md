@@ -32,3 +32,9 @@ when distributing this build. The build uses modified
 [wasi-libc](https://github.com/WebAssembly/wasi-libc/tree/bd443061336374f44a27e6330ebd07ef2cce2df1)
 and [LLVM 22.1.0](https://github.com/llvm/llvm-project/tree/4434dabb69916856b824f68a64b029c67175e532)
 builtins and libc++ components. The adjacent patches record the local changes.
+
+Binaryen Asyncify packs mixed i32 and i64 locals at four-byte boundaries.
+The [CRuby GC patch](gc.patch) scans the spill buffer at both possible
+alignments of an eight-byte VALUE. It uses memcpy for unaligned reads and
+leaves the regular C stack scan unchanged. Without this change, allocating
+under GC.stress can collect a live object held in a Wasm local.
