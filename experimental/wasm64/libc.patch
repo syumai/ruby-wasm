@@ -371,3 +371,18 @@ index 244d90f..42180d4 100644
            "global.get __stack_pointer\n"
            "local.set %0\n"
            : "=r"(sp));
+diff --git a/libc-bottom-half/headers/public/__header_fcntl.h b/libc-bottom-half/headers/public/__header_fcntl.h
+--- a/libc-bottom-half/headers/public/__header_fcntl.h
++++ b/libc-bottom-half/headers/public/__header_fcntl.h
+@@ -47,8 +47,11 @@
+ #define F_SETFD (2)
+ #define F_GETFL (3)
+ #define F_SETFL (4)
++// Preview 1 fcntl does not implement descriptor duplication.
++#if !defined(__wasip1__)
+ #define F_DUPFD (5)
+ #define F_DUPFD_CLOEXEC (6)
++#endif
+ #define F_GETLK (7)
+ #define F_SETLK (8)
+ #define F_SETLKW (9)

@@ -1,0 +1,19 @@
+--- a/string.c
++++ b/string.c
+@@ -3209,7 +3209,15 @@
+     RUBY_ASSERT(capa >= len);
+     if (capa - len < termlen) {
+         rb_check_lockedtmp(str);
+-        str_make_independent_expand(str, len, 0L, termlen);
++        // A wider terminator need not require a second full-sized allocation
++        // for an owned buffer in bounded Wasm linear memory.
++        if (!STR_EMBED_P(str) && !str_dependent_p(str) && !OBJ_FROZEN(str)) {
++            str_heap_realloc(str, len, termlen);
++            TERM_FILL(RSTRING_PTR(str) + len, termlen);
++        }
++        else {
++            str_make_independent_expand(str, len, 0L, termlen);
++        }
+     }
+     else if (str_dependent_p(str)) {
+         if (termlen > oldtermlen)

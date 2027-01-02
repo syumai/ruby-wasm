@@ -26,7 +26,8 @@ ninja -C build -j4
 ln -s "$sdk/lib/clang/22/include" resource/include
 cat >cc <<SCRIPT
 #!/bin/sh
-exec "$sdk/bin/clang" --target=wasm64-wasip1 --sysroot="$work/build/sysroot" -resource-dir="$work/resource" "\$@"
+# Memory64 spills wider locals. Keep the setjmp layout consistent across objects.
+exec "$sdk/bin/clang" -DWASM_SETJMP_STACK_BUFFER_SIZE=196608 -DWASM_SCAN_STACK_BUFFER_SIZE=262144 --target=wasm64-wasip1 --sysroot="$work/build/sysroot" -resource-dir="$work/resource" "\$@"
 SCRIPT
 cat >cxx <<SCRIPT
 #!/bin/sh
@@ -66,8 +67,10 @@ p.write_text(p.read_text().replace('(i32) -> (i32)', '(i64) -> (i32)')
              .replace('i32, i32', 'i64, i32'))
 PY
 patch -s -d ruby-src -p1 < "$src/gc.patch"
+patch -s -d ruby-src -p1 < "$src/string.patch"
 export CC="$work/cc" LD="$work/cc"
-bash config.sh
+# Preview 1 exports a dup3 stub returning ENOTSUP. Use the wrapped dup2.
+ac_cv_func_dup3=no bash config.sh
 bash bridge.sh
 for file in new new_handler new_helpers verbose_abort string;do
 ./cxx -D_LIBCPP_BUILDING_LIBRARY -D_LIBCPP_HAS_NO_PRAGMA_SYSTEM_HEADER -std=c++23 -Illvm/libcxx/src -c "llvm/libcxx/src/$file.cpp" -o "bridge/$file.o"
